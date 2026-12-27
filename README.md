@@ -38,8 +38,8 @@ sh usb-installer.sh --list
 sh usb-installer.sh --check
 ```
 
-1. **Choose images.** Downloads and Applications are also scanned. Project files appear with their folder prefix. Type the numbers you want, separated by spaces, then press Enter. Check the rows marked `[x]`. Press Enter again to continue.
-2. **Choose a USB drive.** Check its model, capacity and volume names. Type the number on the left. Only writable, removable, physical USB drives with 512-byte sectors up to 2 TiB are eligible. Keep all source files on your internal drive.
+1. **Choose images.** Downloads and Applications are also scanned. Project files appear with their folder prefix. Use ↑/↓ to move, Space to toggle an image and Enter to continue. Alternatively, type the numbers you want, separated by spaces, then press Enter. Check the rows marked `[x]`. Press Enter again to continue.
+2. **Choose a USB drive.** Check its model, capacity and volume names. Use ↑/↓ and Enter or type the number on the left. Only writable, removable, physical USB drives with 512-byte sectors up to 2 TiB are eligible. Keep all source files on your internal drive.
 3. **Review the plan.** Check the partition sizes and remaining space. The `--check` command stops here. It can download files you request to your Mac.
 
 To write, run `sh usb-installer.sh` without `--check` and select the images and drive again. Wait for Ventoy preparation. Type the exact confirmation shown, such as `ERASE disk5`, or press Enter to cancel. Run as your normal user. The app asks for administrator privileges after confirmation. Terminal needs access to removable volumes. Wait for ejection before unplugging the drive.
@@ -60,7 +60,7 @@ Step 1 of 3  /  Choose images
   Press Enter to choose a USB drive.
 ```
 
-To add Tahoe, press `M`, choose a Tahoe release offered by Apple and select the downloaded installer. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
+To add Tahoe, press `T`, choose a Tahoe release offered by Apple and select the downloaded installer. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
 
 ```text
 Step 2 of 3  /  Choose a USB drive
@@ -84,6 +84,9 @@ sh usb-installer.sh iso/Fedora.iso iso/Windows11.iso iso/Ubuntu-Server.iso
 
 | Key | Action |
 | --- | --- |
+| ↑ / ↓ | Move the highlight in terminal menus |
+| Space | Toggle the highlighted image |
+| T | List Tahoe (26.x) downloads offered by Apple for this Mac |
 | Numbers | Add one or more images. Repeated numbers keep the same selection. |
 | Enter on an empty line | Continue with the checked images |
 | P | Add a local ISO or macOS .app by full path |

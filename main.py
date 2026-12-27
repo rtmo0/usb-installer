@@ -1,5 +1,6 @@
 """Interactive multiboot USB builder for macOS."""
 import argparse
+import curses
 import os
 import re
 import shutil
@@ -20,12 +21,77 @@ URL = 'https://github.com/ventoy/Ventoy/releases/download/v1.1.19/' + LIVE
 SHA = '3ef9d79c62c266f1eaadcd992b7c60fd77f2ec317e47a1fe1ad5359eb8685cc3'
 
 
-def menu(prompt, names):
-    print('\n' + prompt)
-    for i, name in enumerate(names, 1):
-        print('  %2d  %s' % (i, name))
+def interactive():
+    return sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM', 'dumb') != 'dumb'
+
+
+def picker(screen, title, rows, cursor=0, selected=None, next_step='', message=''):
+    multi = selected is not None
+    typed = ''
     while True:
-        answer = input('Choose a number or q to quit > ').strip()
+        height, width = screen.getmaxyx()
+        count = max(1, height - 6)
+        start = max(0, cursor - count + 1)
+        screen.erase()
+
+        def line(y, text, style=0):
+            if y < height and width > 1:
+                screen.addnstr(y, 0, text, width - 1, style)
+
+        line(0, title, curses.A_BOLD)
+        for i in range(start, min(start + count, len(rows))):
+            line(i-start+2, f'{" >" if cursor == i else "  "} {i+1:2}  {rows[i]}',
+                 curses.A_REVERSE if cursor == i else 0)
+        if multi:
+            line(height-4, f'{selected} selected   P Path   U ISO URL   M macOS   T Get Tahoe   R Remove')
+            line(height-3, f'Up/Down move   Space toggle   Enter {next_step}   Q quit')
+        else:
+            line(height-3, 'Up/Down move   Enter select   Q quit')
+        line(height-2, message or 'You can also type numbers and press Enter.')
+        line(height-1, '> ' + typed)
+        key = screen.get_wch()
+        # Some terminals send normal cursor sequences even in keypad mode.
+        if key == '\x1b':
+            screen.timeout(100)
+            try:
+                if screen.getch() in (ord('['), ord('O')):
+                    key = {65: curses.KEY_UP, 66: curses.KEY_DOWN}.get(screen.getch())
+            finally:
+                screen.timeout(-1)
+        if key in ('q', 'Q', '\x04'):
+            raise KeyboardInterrupt
+        if key in (curses.KEY_UP, curses.KEY_DOWN) and rows:
+            cursor = (cursor + (1 if key == curses.KEY_DOWN else -1)) % len(rows)
+            typed = ''
+        elif key in ('\n', '\r', curses.KEY_ENTER):
+            if typed.strip():
+                return cursor, typed.strip()
+            if not multi:
+                return cursor, str(cursor + 1)
+            if selected:
+                return cursor, ''
+            message = 'Press Space to select an image first.'
+        elif key == ' ' and not typed and multi and rows:
+            return cursor, 'toggle'
+        elif key in (curses.KEY_BACKSPACE, '\b', '\x7f'):
+            typed = typed[:-1]
+        elif isinstance(key, str):
+            if multi and key.lower() in ('p', 'u', 'm', 't', 'r'):
+                return cursor, key.lower()
+            if key.isdecimal() or (multi and typed and key in (' ', ',')):
+                typed += key
+
+
+def menu(prompt, names):
+    if not interactive():
+        print('\n' + prompt)
+        for i, name in enumerate(names, 1):
+            print('  %2d  %s' % (i, name))
+    while True:
+        if interactive():
+            _, answer = curses.wrapper(picker, prompt, names)
+        else:
+            answer = input('Choose a number or q to quit > ').strip()
         if answer.lower() == 'q':
             raise KeyboardInterrupt
         if answer.isdecimal() and 1 <= int(answer) <= len(names):
@@ -71,15 +137,23 @@ def download(url, sha):
     return dest
 
 
-def fetch_mac():
+def fetch_mac(tahoe=False):
     print('Checking available macOS versions with Apple...', flush=True)
-    listing = sp.check_output(['softwareupdate', '--list-full-installers'], text=True)
+    try:
+        listing = sp.check_output(['softwareupdate', '--list-full-installers'], text=True, timeout=90)
+    except sp.TimeoutExpired:
+        raise ValueError('Apple catalog timed out. Retry or add a full installer to macos/.')
     rows = re.findall(r'Title: (.*?), Version: ([0-9.]+),', listing)
     check(rows, 'Apple returned no available installers.')
+    if tahoe:
+        rows = [(a, b) for a, b in rows if b.startswith('26.')]
+        check(rows, 'Apple offers no Tahoe installer for this Mac. Add a full installer to macos/.')
     title, version = rows[menu('Available macOS installers', [a + '  ' + b for a, b in rows])]
     print(f'Downloading {title} {version} to Applications...', flush=True)
     run('softwareupdate', '--fetch-full-installer', '--full-installer-version', version)
     apps = sorted(Path('/Applications').glob('Install macOS*.app'))
+    if tahoe:
+        apps = [p for p in apps if 'tahoe' in p.name.lower()]
     check(apps, 'Select the downloaded .app by path instead.')
     return apps[menu('Choose the downloaded installer for ' + title, [p.name for p in apps])]
 
@@ -97,23 +171,37 @@ def local_images():
 def select(next_step='choose a USB drive'):
     paths = list(dict.fromkeys(p.resolve() for p in local_images()))
     selected = []
+    cursor = 0
+    message = ''
+    title = 'Step 1 of 3  /  Choose images'
     while True:
-        print('\nStep 1 of 3  /  Choose images')
-        print('  #    Selected    Size     Image')
-        for i, path in enumerate(paths, 1):
+        rows = []
+        for path in paths:
             size = ('macOS' if path.suffix.lower() == '.app'
                     else f'{path.stat().st_size / GIB:.2f} GiB')
             mark = '[x]' if path in selected else '[ ]'
             label = path.relative_to(HERE) if HERE in path.parents else path.name
-            print(f' {i:2}      {mark}    {size:>9}   {label}')
-        if not paths:
-            print('  Put ISOs in iso/ or installer apps in macos/, or add one below.')
-        print('\n  P  Add by path     U  Download ISO     M  Download macOS')
-        print('  R  Remove by number                     Q  Quit')
-        print(f'\n  {len(selected)} selected. Type numbers separated by spaces to add images.')
-        if selected:
-            print(f'  Press Enter to {next_step}.')
-        action = input('> ').strip()
+            rows.append(f'{mark}    {size:>9}   {label}')
+        if interactive():
+            cursor, action = curses.wrapper(picker, title, rows, cursor, len(selected), next_step, message)
+            message = ''
+            if action == 'toggle':
+                item = paths[cursor]
+                if item in selected:
+                    selected.remove(item)
+                else:
+                    selected.append(item)
+                continue
+        else:
+            print('\n' + title)
+            for i, row in enumerate(rows, 1):
+                print(f' {i:2}  {row}')
+            print('P Add by path   U Download ISO   M Download macOS   T Download Tahoe')
+            print('R Remove by number   Q Quit')
+            print(f'{len(selected)} selected. Type numbers separated by spaces to add images.')
+            if selected:
+                print(f'Press Enter to {next_step}.')
+            action = input('> ').strip()
         if action.lower() == 'q':
             raise KeyboardInterrupt
         if not action and selected:
@@ -126,8 +214,8 @@ def select(next_step='choose a USB drive'):
                 url = input('Direct HTTPS link to ISO > ').strip()
                 iso_name(url)
                 path = download(url, input('Publisher SHA-256 > ').strip())
-            elif action.lower() == 'm':
-                path = fetch_mac()
+            elif action.lower() in ('m', 't'):
+                path = fetch_mac(tahoe=action.lower() == 't')
             else:
                 remove = action.lower() == 'r'
                 if remove:
@@ -149,7 +237,9 @@ def select(next_step='choose a USB drive'):
             if path not in selected:
                 selected.append(path)
         except (ValueError, OSError, sp.CalledProcessError) as err:
-            print('Selection error:', err)
+            message = 'Selection error: ' + str(err)
+            if not interactive():
+                print(message)
 
 
 def build(folder, size, mac_sizes):

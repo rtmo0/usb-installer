@@ -147,3 +147,24 @@ class ImageSelection(unittest.TestCase):
                 files = main.local_images()
             self.assertEqual(files[:3], [iso, legacy, app])
             self.assertNotIn(root / 'iso'/main.LIVE, files)
+
+
+class TerminalPicker(unittest.TestCase):
+    def test_move_and_toggle(self):
+        from unittest.mock import Mock
+        screen = Mock()
+        screen.getmaxyx.return_value = (24, 80)
+        screen.get_wch.side_effect = [main.curses.KEY_DOWN, ' ']
+        self.assertEqual(main.picker(screen, 'Images', ['A', 'B'], selected=0), (1, 'toggle'))
+        screen.get_wch.side_effect = [main.curses.KEY_UP, '\n']
+        self.assertEqual(main.picker(screen, 'USB', ['A', 'B']), (1, '2'))
+
+    def test_tahoe_only(self):
+        listing = 'Title: macOS Golden Gate, Version: 27.3.1,\nTitle: macOS Tahoe, Version: 26.5,'
+        app = Path('/Applications/Install macOS Tahoe.app')
+        with patch('main.sp.check_output', return_value=listing), patch('main.run') as run, \
+             patch('main.menu', return_value=0), patch.object(Path, 'glob', return_value=[
+                 Path('/Applications/Install macOS Golden Gate.app'), app]):
+            self.assertEqual(main.fetch_mac(tahoe=True), app)
+            run.assert_called_once_with('softwareupdate', '--fetch-full-installer',
+                                        '--full-installer-version', '26.5')
