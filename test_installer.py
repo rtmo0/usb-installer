@@ -238,3 +238,32 @@ class RawWriter(unittest.TestCase):
                 disks.install((usb(), []), None, [], [], [])
         self.assertEqual(events, [('sudo', '-v'), ('diskutil', 'unmountDisk', 'disk7'),
                                   ('write',), ('diskutil', 'mountDisk', 'disk7')])
+
+
+class Display(unittest.TestCase):
+    def test_toggles_share_one_screen(self):
+        from unittest.mock import Mock
+        screen = Mock()
+        screen.getmaxyx.return_value = (24, 80)
+        screen.get_wch.side_effect = [' ', ' ', ' ', '\n']
+        path = Path(__file__).resolve()
+        with patch('main.interactive', return_value=True), patch('main.local_images', return_value=[path]), \
+             patch('main.curses.wrapper', side_effect=lambda fn: fn(screen)) as wrapper:
+            self.assertEqual(main.select(), [path])
+            wrapper.assert_called_once()
+
+    def test_transfer_and_verification_progress(self):
+        import io
+        output = io.StringIO()
+        data = b'x' * (4 * MIB + 1)
+        with tempfile.TemporaryDirectory() as tmp, patch('sys.stdout', output):
+            path = Path(tmp)/'image.iso'
+            path.write_bytes(data)
+            copied = io.BytesIO()
+            with patch('disks.time.monotonic', side_effect=[0, 1, 2]):
+                disks.transfer(path, copied.write, 'Copying')
+            self.assertEqual(copied.getvalue(), data)
+            self.assertEqual(disks.digest(path, 'Verifying'), disks.hashlib.sha256(data).hexdigest())
+        self.assertIn('Copying  99%', output.getvalue())
+        self.assertIn('Verifying 100%', output.getvalue())
+        self.assertIn('MiB/s  ETA', output.getvalue())

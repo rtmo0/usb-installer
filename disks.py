@@ -2,7 +2,8 @@
 import hashlib
 import plistlib
 import re
-import shutil
+import sys
+import time
 import subprocess as sp
 from pathlib import Path
 
@@ -57,11 +58,32 @@ def describe(target):
                                             info['TotalSize'] / 1e9, names)
 
 
-def digest(path):
+def transfer(path, consume, stage):
+    total = path.stat().st_size
+    done = 0
+    start = last = time.monotonic()
+    if stage:
+        print(f'{stage}   0%', end='\r' if sys.stdout.isatty() else '\n', flush=True)
+    with path.open('rb') as src:
+        for chunk in iter(lambda: src.read(4 * MIB), b''):
+            consume(chunk)
+            done += len(chunk)
+            if not stage:
+                continue
+            now = time.monotonic()
+            if now - last >= 0.5 or done == total:
+                speed = done / MIB / max(now - start, 0.001)
+                remaining = max(total - done, 0) / MIB / speed
+                print(f'{stage} {done * 100 // max(total, 1):3}%  '
+                      f'{done/MIB:7.0f}/{total/MIB:.0f} MiB  {speed:6.1f} MiB/s  '
+                      f'ETA {int(remaining)//60:02}:{int(remaining)%60:02}   ',
+                      end='\r' if sys.stdout.isatty() and done < total else '\n', flush=True)
+                last = now
+
+
+def digest(path, stage=None):
     h = hashlib.sha256()
-    with path.open('rb') as f:
-        for chunk in iter(lambda: f.read(4 * MIB), b''):
-            h.update(chunk)
+    transfer(path, h.update, stage)
     return h.hexdigest()
 
 
@@ -162,14 +184,16 @@ def install(target, image, sizes, images, apps):
         run('diskutil', 'eraseVolume', 'JHFS+', 'USBMac%d' % n, dev + 's%d' % n)
     check((mount(target, 2) / 'EFI/BOOT/BOOTX64.EFI').is_file(), 'Ventoy bootloader not found.')
     volume = mount(target, 1)
-    for path, sha in images:
-        print('Copying and verifying', path.name, flush=True)
+    for index, (path, sha) in enumerate(images, 1):
+        print(f'[{index}/{len(images)}] {path.name}', flush=True)
         check(mount(target, 1) == volume, 'The Ventoy volume changed.')
         dest = volume / path.name
-        with path.open('rb') as src, dest.open('xb') as out:
-            shutil.copyfileobj(src, out, 4 * MIB)
+        with dest.open('xb') as out:
+            transfer(path, out.write, 'Copying')
+        print('Flushing writes to USB...', flush=True)
         run('sync')
-        check(digest(dest) == sha, 'SHA-256 mismatch for ' + path.name)
+        check(digest(dest, 'Verifying') == sha, 'SHA-256 mismatch for ' + path.name)
+        print('SHA-256 verified.', flush=True)
     for n, app in enumerate(apps, 3):
         tool = apple_tool(app)
         path = mount(target, n)

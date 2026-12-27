@@ -200,7 +200,7 @@ def select(next_step='choose a USB drive'):
     cursor = 0
     message = ''
     title = 'Step 1 of 3  /  Choose images'
-    while True:
+    def image_rows():
         rows = []
         for path in paths:
             size = ('macOS' if path.suffix.lower() == '.app'
@@ -208,19 +208,29 @@ def select(next_step='choose a USB drive'):
             mark = '[x]' if path in selected else '[ ]'
             label = path.relative_to(HERE) if HERE in path.parents else path.name
             rows.append(f'{mark}    {size:>9}   {label}')
+        return rows
+
+    def choose_images(screen):
+        position = cursor
+        notice = message
+        while True:
+            position, choice = picker(screen, title, image_rows(), position, len(selected), next_step, notice)
+            if choice != 'toggle':
+                return position, choice
+            notice = ''
+            item = paths[position]
+            if item in selected:
+                selected.remove(item)
+            else:
+                selected.append(item)
+
+    while True:
         if interactive():
-            cursor, action = curses.wrapper(picker, title, rows, cursor, len(selected), next_step, message)
+            cursor, action = curses.wrapper(choose_images)
             message = ''
-            if action == 'toggle':
-                item = paths[cursor]
-                if item in selected:
-                    selected.remove(item)
-                else:
-                    selected.append(item)
-                continue
         else:
             print('\n' + title)
-            for i, row in enumerate(rows, 1):
+            for i, row in enumerate(image_rows(), 1):
                 print(f' {i:2}  {row}')
             print('P Add by path   U Download ISO   M Download macOS   T Download Tahoe')
             print('R Remove by number   Q Quit')
@@ -358,7 +368,7 @@ def main():
     images = []
     for p in isos:
         print('SHA-256  ', p.name, flush=True)
-        images.append((p, digest(p)))
+        images.append((p, digest(p, 'Hashing')))
         print(' ', images[-1][1])
     if args.check:
         print('Check complete. No changes were made to the USB drive.')
