@@ -35,19 +35,19 @@ class Safety(unittest.TestCase):
 
     def test_cancel_before_sudo(self):
         with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
-             patch('builtins.input', return_value='ERASE disk8'), patch('disks.run') as run:
+             patch('builtins.input', side_effect=['ERASE disk8', 'no']), patch('disks.run') as run:
             disks.install((usb(), []), None, [], [], [])
             run.assert_not_called()
 
-    def test_empty_confirmation_cancels(self):
+    def test_empty_confirmation_retries_until_quit(self):
         with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
-             patch('builtins.input', return_value=''), patch('disks.run') as run:
+             patch('builtins.input', side_effect=['', 'q']), patch('disks.run') as run:
             disks.install((usb(), []), None, [], [], [])
             run.assert_not_called()
 
     def test_exact_confirmation_reaches_sudo(self):
         with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
-             patch('builtins.input', return_value='ERASE disk7'), \
+             patch('builtins.input', side_effect=['', 'yes']), \
              patch('disks.run', side_effect=PermissionError) as run:
             with self.assertRaises(PermissionError):
                 disks.install((usb(), []), None, [], [], [])
@@ -168,3 +168,25 @@ class TerminalPicker(unittest.TestCase):
             self.assertEqual(main.fetch_mac(tahoe=True), app)
             run.assert_called_once_with('softwareupdate', '--fetch-full-installer',
                                         '--full-installer-version', '26.5')
+
+    def test_mac_family_and_all_versions(self):
+        listing = 'Title: macOS Sequoia, Version: 15.8.5,\nTitle: macOS Ventura, Version: 13.7,'
+        app = Path('/Applications/Install macOS Sequoia.app')
+        with patch('main.sp.check_output', return_value=listing), patch('main.run') as run, \
+             patch('main.menu', side_effect=[2, 0, 0, 5, 0, 0, 3, 6]) as menu, \
+             patch.object(Path, 'glob', return_value=[app]):
+            self.assertEqual(main.fetch_mac(), app)
+            self.assertEqual(menu.call_args_list[1][0][1], ['macOS Sequoia  15.8.5'])
+            self.assertEqual(main.fetch_mac(), app)
+            self.assertEqual(len(menu.call_args_list[4][0][1]), 2)
+            with self.assertRaisesRegex(ValueError, 'Sonoma'):
+                main.fetch_mac()
+            self.assertIsNone(main.fetch_mac())
+            self.assertEqual(run.call_count, 2)
+
+    def test_arrow_to_download_action(self):
+        from unittest.mock import Mock
+        screen = Mock()
+        screen.getmaxyx.return_value = (24, 80)
+        screen.get_wch.side_effect = [main.curses.KEY_DOWN, '\n']
+        self.assertEqual(main.picker(screen, 'Images', ['A'], selected=0), (1, 'm'))

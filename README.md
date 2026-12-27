@@ -42,7 +42,7 @@ sh usb-installer.sh --check
 2. **Choose a USB drive.** Check its model, capacity and volume names. Use ↑/↓ and Enter or type the number on the left. Only writable, removable, physical USB drives with 512-byte sectors up to 2 TiB are eligible. Keep all source files on your internal drive.
 3. **Review the plan.** Check the partition sizes and remaining space. The `--check` command stops here. It can download files you request to your Mac.
 
-To write, run `sh usb-installer.sh` without `--check` and select the images and drive again. Wait for Ventoy preparation. Type the exact confirmation shown, such as `ERASE disk5`, or press Enter to cancel. Run as your normal user. The app asks for administrator privileges after confirmation. Terminal needs access to removable volumes. Wait for ejection before unplugging the drive.
+To write, run `sh usb-installer.sh` without `--check` and select the images and drive again. Wait for Ventoy preparation. Check the drive name and capacity. Type `yes` to erase and write, or `no` or `q` to cancel. Empty Enter repeats the question without losing the prepared layout. Run as your normal user. The app asks for administrator privileges after confirmation. Terminal needs access to removable volumes. Wait for ejection before unplugging the drive.
 
 ## Example: Windows, Linux and macOS
 
@@ -59,6 +59,8 @@ Step 1 of 3  /  Choose images
   4 selected. Type numbers separated by spaces to add images.
   Press Enter to choose a USB drive.
 ```
+
+Use the arrow keys to reach the download and local file actions below the images. Apple limits downloads by Mac model. For releases marked **Local installer required**, use P to add a full installer app or put it in `macos/` before starting.
 
 To add Tahoe, press `T`, choose a Tahoe release offered by Apple and select the downloaded installer. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
 
@@ -91,7 +93,7 @@ sh usb-installer.sh iso/Fedora.iso iso/Windows11.iso iso/Ubuntu-Server.iso
 | Enter on an empty line | Continue with the checked images |
 | P | Add a local ISO or macOS .app by full path |
 | U | Download an ISO using a direct HTTPS link ending in .iso and the publisher’s SHA-256 |
-| M | Download a macOS version from Apple and select the installed app |
+| M | Browse Golden Gate, Tahoe, Sequoia, Sonoma and Ventura, or open the full Apple catalog |
 | R | Remove selected images by number |
 | Q | Quit |
 

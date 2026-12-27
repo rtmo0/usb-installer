@@ -27,6 +27,10 @@ def interactive():
 
 def picker(screen, title, rows, cursor=0, selected=None, next_step='', message=''):
     multi = selected is not None
+    actions = [('m', 'Download macOS by version'), ('u', 'Download ISO from URL'),
+               ('p', 'Add a local file'), ('', 'Continue to ' + next_step)] if multi else []
+    files = len(rows)
+    rows = rows + [label for _, label in actions]
     typed = ''
     while True:
         height, width = screen.getmaxyx()
@@ -38,16 +42,19 @@ def picker(screen, title, rows, cursor=0, selected=None, next_step='', message='
             if y < height and width > 1:
                 screen.addnstr(y, 0, text, width - 1, style)
 
-        line(0, title, curses.A_BOLD)
+        line(0, ' USB Installer   /   ' + title, curses.A_BOLD)
+        line(1, '-' * width)
         for i in range(start, min(start + count, len(rows))):
-            line(i-start+2, f'{" >" if cursor == i else "  "} {i+1:2}  {rows[i]}',
-                 curses.A_REVERSE if cursor == i else 0)
+            active = cursor == i
+            prefix = f'{i+1:2}  ' if i < files else ' +  '
+            label = (' > ' if active else '   ') + prefix + rows[i]
+            line(i-start+2, label.ljust(width), curses.A_REVERSE if active else 0)
         if multi:
-            line(height-4, f'{selected} selected   P Path   U ISO URL   M macOS   T Get Tahoe   R Remove')
-            line(height-3, f'Up/Down move   Space toggle   Enter {next_step}   Q quit')
+            line(height-4, f' {selected} selected   |   M macOS   T Tahoe   U ISO URL   P Path   R Remove')
+            line(height-3, ' Up/Down Move   Space Toggle   Enter Open / Continue   Q Quit')
         else:
-            line(height-3, 'Up/Down move   Enter select   Q quit')
-        line(height-2, message or 'You can also type numbers and press Enter.')
+            line(height-3, ' Up/Down Move   Enter Select   Q Quit')
+        line(height-2, message or ' Type numbers for direct selection.')
         line(height-1, '> ' + typed)
         key = screen.get_wch()
         # Some terminals send normal cursor sequences even in keypad mode.
@@ -68,10 +75,12 @@ def picker(screen, title, rows, cursor=0, selected=None, next_step='', message='
                 return cursor, typed.strip()
             if not multi:
                 return cursor, str(cursor + 1)
+            if cursor >= files and actions[cursor-files][0]:
+                return cursor, actions[cursor-files][0]
             if selected:
                 return cursor, ''
             message = 'Press Space to select an image first.'
-        elif key == ' ' and not typed and multi and rows:
+        elif key == ' ' and not typed and multi and cursor < files:
             return cursor, 'toggle'
         elif key in (curses.KEY_BACKSPACE, '\b', '\x7f'):
             typed = typed[:-1]
@@ -137,6 +146,10 @@ def download(url, sha):
     return dest
 
 
+RECENT_MACOS = [('27', 'Golden Gate'), ('26', 'Tahoe'), ('15', 'Sequoia'),
+                ('14', 'Sonoma'), ('13', 'Ventura')]
+
+
 def fetch_mac(tahoe=False):
     print('Checking available macOS versions with Apple...', flush=True)
     try:
@@ -145,15 +158,28 @@ def fetch_mac(tahoe=False):
         raise ValueError('Apple catalog timed out. Retry or add a full installer to macos/.')
     rows = re.findall(r'Title: (.*?), Version: ([0-9.]+),', listing)
     check(rows, 'Apple returned no available installers.')
-    if tahoe:
-        rows = [(a, b) for a, b in rows if b.startswith('26.')]
-        check(rows, 'Apple offers no Tahoe installer for this Mac. Add a full installer to macos/.')
+    family = 'Tahoe' if tahoe else None
+    major = '26'
+    if not tahoe:
+        labels = []
+        for number, name in RECENT_MACOS:
+            available = sum(v.startswith(number + '.') for _, v in rows)
+            status = f'{available} available' if available else 'Local installer required'
+            labels.append(f'macOS {number:2}  {name:16} {status}')
+        index = menu('macOS downloads', labels + ['All versions offered by Apple', 'Back to images'])
+        if index == len(labels) + 1:
+            return None
+        if index < len(labels):
+            major, family = RECENT_MACOS[index]
+    if family:
+        rows = [(a, b) for a, b in rows if b.startswith(major + '.')]
+        check(rows, f'{family}: put the full .app in macos/ or use P to add it.')
     title, version = rows[menu('Available macOS installers', [a + '  ' + b for a, b in rows])]
     print(f'Downloading {title} {version} to Applications...', flush=True)
     run('softwareupdate', '--fetch-full-installer', '--full-installer-version', version)
     apps = sorted(Path('/Applications').glob('Install macOS*.app'))
-    if tahoe:
-        apps = [p for p in apps if 'tahoe' in p.name.lower()]
+    if family:
+        apps = [p for p in apps if family.lower() in p.name.lower()]
     check(apps, 'Select the downloaded .app by path instead.')
     return apps[menu('Choose the downloaded installer for ' + title, [p.name for p in apps])]
 
@@ -216,6 +242,8 @@ def select(next_step='choose a USB drive'):
                 path = download(url, input('Publisher SHA-256 > ').strip())
             elif action.lower() in ('m', 't'):
                 path = fetch_mac(tahoe=action.lower() == 't')
+                if path is None:
+                    continue
             else:
                 remove = action.lower() == 'r'
                 if remove:
@@ -234,6 +262,7 @@ def select(next_step='choose a USB drive'):
             check(path.suffix.lower() in ('.iso', '.app'), 'Choose an ISO or macOS app.')
             if path not in paths:
                 paths.append(path)
+            cursor = paths.index(path)
             if path not in selected:
                 selected.append(path)
         except (ValueError, OSError, sp.CalledProcessError) as err:

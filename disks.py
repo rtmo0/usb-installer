@@ -93,19 +93,15 @@ def install(target, image, sizes, images, apps):
     spans = ranges(image)
     guard(target, True)
     print('\nWARNING: All partitions and files will be erased on', describe(target))
-    phrase = 'ERASE ' + dev
-    print('Ready to write. Nothing has been written to the USB drive yet.')
-    print('To erase this drive and start writing, type the following line and press Enter:')
-    print(f'\n  {phrase}\n')
-    print('Pressing Enter alone cancels and exits.')
-    answer = input('Confirmation > ')
-    if answer != phrase:
-        if answer:
-            print('Confirmation did not match the selected drive.')
-        else:
-            print('Empty confirmation. Enter alone cancels the write.')
-        print('Cancelled. Nothing was written.')
-        return
+    print(f'Ready: {len(images)} ISO files, {len(apps)} macOS installers.')
+    while True:
+        answer = input(f'Erase {dev} and write now? [yes / no] > ').strip().lower()
+        if answer == 'yes':
+            break
+        if answer in ('no', 'n', 'q'):
+            print('Cancelled. Nothing was written.')
+            return
+        print('Type yes to write or no to cancel. Your selection is saved for this prompt.')
     run('sudo', '-v')
     guard(target, True)
     run('diskutil', 'unmountDisk', dev)
