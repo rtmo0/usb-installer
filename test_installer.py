@@ -1,0 +1,89 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import disks
+import main
+from layout import GIB, MIB, capacity, finish, ranges, read_table
+
+
+def usb():
+    return dict(DeviceIdentifier='disk7', Internal=False, WholeDisk=True, Removable=True,
+                Writable=True, BusProtocol='USB', DeviceBlockSize=512, DeviceTreePath='port1',
+                VirtualOrPhysical='Physical', MediaName='Test USB', TotalSize=64*GIB)
+
+
+class Safety(unittest.TestCase):
+    def test_filter(self):
+        self.assertTrue(disks.eligible(usb()))
+        for key, value in dict(Internal=True, WholeDisk=False, Removable=False, Writable=False,
+                               DeviceBlockSize=4096, BusProtocol='PCI', VirtualOrPhysical='Virtual',
+                               DeviceIdentifier='disk7s1').items():
+            self.assertFalse(disks.eligible(dict(usb(), **{key: value})))
+
+    def test_swap(self):
+        with patch('disks.devices', return_value=[(dict(usb(), DeviceTreePath='port2'), [])]):
+            with self.assertRaises(ValueError):
+                disks.guard((usb(), []))
+
+    def test_layout_change(self):
+        with patch('disks.devices', return_value=[(usb(), [{'Size': 123}])]):
+            with self.assertRaises(ValueError):
+                disks.guard((usb(), []), True)
+
+    def test_cancel_before_sudo(self):
+        with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
+             patch('builtins.input', return_value='СТЕРЕТЬ disk8'), patch('disks.run') as run:
+            disks.install((usb(), []), None, [], [], [])
+            run.assert_not_called()
+
+    def test_capacity(self):
+        self.assertGreater(capacity(61504880640, 14900295168, [21*GIB]*2), 0)
+        with self.assertRaises(ValueError):
+            capacity(61504880640, 22746732032, [21*GIB]*2)
+
+    def test_https(self):
+        self.assertEqual(main.iso_name('https://example.org/a.iso?x=3'), 'a.iso')
+        for u in ['http://example.org/a.iso', 'file:///a.iso', 'https://x/a%2Fb.iso',
+                  'https://x/page', 'https://x/%00.iso']:
+            with self.assertRaises(ValueError):
+                main.iso_name(u)
+
+    def test_download(self):
+        with tempfile.TemporaryDirectory() as tmp, patch('main.CACHE', Path(tmp)):
+            data = bytearray(40000)
+            data[32769:32774] = b'CD001'
+            def fake(*args):
+                Path(args[-2]).write_bytes(data)
+            with patch('main.run', side_effect=fake) as run:
+                sha = disks.hashlib.sha256(data).hexdigest()
+                url = 'https://example.org/os.iso'
+                self.assertEqual(main.download(url, sha).read_bytes(), data)
+                main.download(url, sha)
+                self.assertEqual(run.call_count, 1)
+                with self.assertRaises(ValueError):
+                    main.download(url, '0'*64)
+
+    def test_bad_image(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)/'error.iso'
+            p.write_text('<html>404</html>')
+            with self.assertRaises(ValueError):
+                main.validate_iso(p)
+            with self.assertRaises(ValueError):
+                finish(p, [])
+
+    @unittest.skipUnless(os.getenv('USB_QEMU_TEST'), 'set USB_QEMU_TEST=1 for QEMU')
+    def test_qemu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, sizes = main.build(Path(tmp), 61504880640, [21*GIB]*2)
+            self.assertEqual(sizes[1:], [32*MIB, 21*GIB-2*MIB, 21*GIB-2*MIB])
+            self.assertLess(sum(b-a for a,b in ranges(path)), 128*MIB)
+            with path.open('r+b') as f:
+                self.assertEqual(read_table(f, 1)[2], read_table(f, 120126719)[2])
+                f.seek(512 + 56)
+                f.write(bytes(16))
+                with self.assertRaises(ValueError):
+                    read_table(f, 1)
