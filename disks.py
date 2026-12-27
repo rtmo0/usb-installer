@@ -88,6 +88,48 @@ def apple_tool(app):
     return str(tool)
 
 
+# Only the fixed writer runs as root. The parent validates the drive and reads
+# the image. Keep the device open across gaps so macOS cannot claim it again.
+_RAW_WRITER = """
+import sys
+source = sys.stdin.buffer
+with open(sys.argv[1], 'r+b', buffering=0) as disk:
+    while True:
+        header = source.readline()
+        if header == b'done\\n':
+            break
+        offset, size = map(int, header.split())
+        if offset < 0 or offset % 512 or size % 512 or not 0 < size <= 8388608:
+            raise ValueError('Invalid disk write range')
+        data = source.read(size)
+        if len(data) != size:
+            raise EOFError('Incomplete disk image block')
+        disk.seek(offset)
+        if disk.write(data) != size:
+            raise IOError('Short USB write')
+"""
+
+
+def write_extents(target, image, spans):
+    raw = '/dev/r' + target[0]['DeviceIdentifier']
+    guard(target, True)
+    command = ('sudo', '-n', '/usr/bin/python3', '-I', '-S', '-c', _RAW_WRITER, raw)
+    with image.open('rb') as f, sp.Popen(command, stdin=sp.PIPE) as writer:
+        with writer.stdin as stream:
+            for start, stop in spans:
+                guard(target)
+                f.seek(start)
+                while start < stop:
+                    size = min(stop - start, 8 * MIB)
+                    data = f.read(size)
+                    check(len(data) == size, 'Cannot read the disk image.')
+                    stream.write(f'{start} {size}\n'.encode('ascii'))
+                    stream.write(data)
+                    start += size
+            stream.write(b'done\n')
+        check(writer.wait() == 0, 'Writing the USB layout failed.')
+
+
 def install(target, image, sizes, images, apps):
     dev = target[0]['DeviceIdentifier']
     spans = ranges(image)
@@ -105,18 +147,8 @@ def install(target, image, sizes, images, apps):
     run('sudo', '-v')
     guard(target, True)
     run('diskutil', 'unmountDisk', dev)
-    raw = '/dev/r' + dev
     try:
-        with image.open('rb') as f:
-            for start, stop in spans:
-                guard(target)
-                f.seek(start)
-                while start < stop:
-                    data = f.read(min(stop - start, 8 * MIB))
-                    check(data, 'Cannot read the disk image.')
-                    run('sudo', 'dd', 'of=' + raw, 'bs=512', 'seek=' + str(start // 512),
-                        'conv=notrunc', input=data)
-                    start += len(data)
+        write_extents(target, image, spans)
         run('sync')
     finally:
         guard(target)

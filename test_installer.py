@@ -190,3 +190,51 @@ class TerminalPicker(unittest.TestCase):
         screen.getmaxyx.return_value = (24, 80)
         screen.get_wch.side_effect = [main.curses.KEY_DOWN, '\n']
         self.assertEqual(main.picker(screen, 'Images', ['A'], selected=0), (1, 'm'))
+
+
+class RawWriter(unittest.TestCase):
+    def test_one_open_for_all_extents(self):
+        import subprocess
+        launch = subprocess.Popen
+        end = 61504880640
+        offset = 76020928 * 512
+        spans = [(end - 65536, end), (offset, offset + 8*MIB + 512), (0, 512)]
+        with tempfile.TemporaryDirectory() as tmp:
+            image, dest = Path(tmp)/'image', Path(tmp)/'device'
+            with image.open('wb') as src, dest.open('wb') as out:
+                out.truncate(end)
+                out.seek(512)
+                out.write(b'untouched')
+                for i, (start, stop) in enumerate(spans):
+                    src.seek(start)
+                    src.write(bytes([i+1]) * (stop-start))
+
+            def local_writer(command, **kwargs):
+                self.assertEqual(command[-1], '/dev/rdisk7')
+                return launch([*command[2:-1], str(dest)], **kwargs)
+
+            with patch('disks.guard') as guard, patch('disks.sp.Popen', side_effect=local_writer) as opened:
+                disks.write_extents((usb(), []), image, spans)
+                opened.assert_called_once()
+                self.assertEqual(guard.call_count, 1 + len(spans))
+            with dest.open('rb') as out:
+                for i, (start, stop) in enumerate(spans):
+                    out.seek(start)
+                    self.assertEqual(out.read(stop-start), bytes([i+1]) * (stop-start))
+                out.seek(512)
+                self.assertEqual(out.read(9), b'untouched')
+
+    def test_unmount_before_write_and_remount_after_error(self):
+        events = []
+
+        def fail_write(*args):
+            events.append(('write',))
+            raise OSError(16, 'Resource busy')
+
+        with patch('disks.guard'), patch('disks.ranges'), patch('builtins.input', return_value='yes'), \
+             patch('disks.run', side_effect=lambda *args: events.append(args)), \
+             patch('disks.write_extents', side_effect=fail_write):
+            with self.assertRaisesRegex(OSError, 'Resource busy'):
+                disks.install((usb(), []), None, [], [], [])
+        self.assertEqual(events, [('sudo', '-v'), ('diskutil', 'unmountDisk', 'disk7'),
+                                  ('write',), ('diskutil', 'mountDisk', 'disk7')])
