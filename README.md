@@ -111,7 +111,7 @@ Use a drive ID from `--list`. File arguments skip the image picker. Simulation c
 ## Verification and storage
 
 - The app checks ISO/UDF signatures and compares the SHA-256 of copies against the originals. Verify local images against publisher checksums before use. HTTPS downloads require a matching SHA-256.
-- Apple installers use softwareupdate and an Apple-signed createinstallmedia. Each macOS volume reserves at least 21 GiB by default, allowing roughly 3 GiB above the app size. Use `--mac-gib` to increase the allocation if needed.
+- Apple installers use softwareupdate and an Apple-signed createinstallmedia. Before preparing the drive, the app checks for a nonempty SharedSupport.dmg or InstallESD.dmg in Contents/SharedSupport. A successful softwareupdate message alone does not guarantee a complete installer. Each macOS volume reserves at least 21 GiB by default, allowing roughly 3 GiB above the app size. Use `--mac-gib` to increase the allocation if needed.
 - The app looks for [Ventoy LiveCD 1.1.19](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19) in Downloads or fetches it from GitHub and verifies its SHA-256. Downloaded ISO files are cached under `~/Library/Caches/usb-installer`.
 - QEMU runs offline on a sparse temporary image. Use a filesystem that supports sparse files, such as APFS. The app validates both GPT copies before prompting for confirmation. It writes the allocated image extents, checks partition sizes, copies and verifies ISOs and runs createinstallmedia.
 - Select a macOS volume in Mac startup options. Use Ventoy for Windows and Linux on compatible hardware. An x86-64 ISO does not become compatible with Apple Silicon by copying it from a Mac.

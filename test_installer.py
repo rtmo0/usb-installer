@@ -267,3 +267,31 @@ class Display(unittest.TestCase):
         self.assertIn('Copying  99%', output.getvalue())
         self.assertIn('Verifying 100%', output.getvalue())
         self.assertIn('MiB/s  ETA', output.getvalue())
+
+
+class InstallerPayload(unittest.TestCase):
+    def test_incomplete_app_stops_before_drive_selection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / 'Install macOS Test.app'
+            tool = app / 'Contents/Resources/createinstallmedia'
+            tool.parent.mkdir(parents=True)
+            tool.touch()
+            support = app / 'Contents/SharedSupport'
+            support.mkdir()
+            with patch('main.sys.argv', ['main.py', str(app)]), patch('main.devices') as devices, \
+                 patch('main.build') as build, patch('main.install') as install:
+                with self.assertRaisesRegex(ValueError, 'Incomplete macOS installer'):
+                    main.main()
+                devices.assert_not_called()
+                build.assert_not_called()
+                install.assert_not_called()
+            for name in ('SharedSupport.dmg', 'InstallESD.dmg'):
+                image = support / name
+                image.touch()
+                with self.assertRaisesRegex(ValueError, 'Incomplete macOS installer'):
+                    disks.apple_tool(app)
+                image.write_bytes(b'payload')
+                with patch('disks.run') as run:
+                    self.assertEqual(disks.apple_tool(app), str(tool))
+                    run.assert_called_once_with('codesign', '--verify', '-R=anchor apple', str(tool))
+                image.unlink()
