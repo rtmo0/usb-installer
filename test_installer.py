@@ -39,6 +39,20 @@ class Safety(unittest.TestCase):
             disks.install((usb(), []), None, [], [], [])
             run.assert_not_called()
 
+    def test_empty_confirmation_cancels(self):
+        with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
+             patch('builtins.input', return_value=''), patch('disks.run') as run:
+            disks.install((usb(), []), None, [], [], [])
+            run.assert_not_called()
+
+    def test_exact_confirmation_reaches_sudo(self):
+        with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
+             patch('builtins.input', return_value='ERASE disk7'), \
+             patch('disks.run', side_effect=PermissionError) as run:
+            with self.assertRaises(PermissionError):
+                disks.install((usb(), []), None, [], [], [])
+            run.assert_called_once_with('sudo', '-v')
+
     def test_capacity(self):
         self.assertGreater(capacity(61504880640, 14900295168, [21*GIB]*2), 0)
         with self.assertRaises(ValueError):
