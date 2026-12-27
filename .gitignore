@@ -24,3 +24,7 @@ cache/
 *.efi
 initrd
 vmlinuz
+/iso/*
+!/iso/.gitkeep
+/macos/*
+!/macos/.gitkeep

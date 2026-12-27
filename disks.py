@@ -45,15 +45,15 @@ def guard(target, initial=False):
     for info, parts in devices():
         if fingerprint(info) == fingerprint(target[0]):
             if initial:
-                check(partition_ids(parts) == partition_ids(target[1]), 'Разметка изменилась.')
+                check(partition_ids(parts) == partition_ids(target[1]), 'The partition layout changed.')
             return parts
-    raise ValueError('USB отключён или заменён.')
+    raise ValueError('The USB drive was disconnected or replaced.')
 
 
 def describe(target):
     info, parts = target
     names = ', '.join(p.get('VolumeName') or p.get('Content', '?') for p in parts)
-    return '{}  {}  {:.2f} ГБ  [{}]'.format(info['DeviceIdentifier'], info['MediaName'],
+    return '{}  {}  {:.2f} GB  [{}]'.format(info['DeviceIdentifier'], info['MediaName'],
                                             info['TotalSize'] / 1e9, names)
 
 
@@ -77,13 +77,13 @@ def mount(target, n):
     info = disk('info', part)
     path = Path(info.get('MountPoint') or '/')
     check(info.get('ParentWholeDisk') == dev and path.parent == Path('/Volumes')
-          and path.is_mount(), 'Не удалось проверить точку монтирования.')
+          and path.is_mount(), 'Cannot verify the mount point.')
     return path
 
 
 def apple_tool(app):
     tool = app / 'Contents/Resources/createinstallmedia'
-    check(tool.is_file() and not tool.is_symlink(), 'Нет createinstallmedia в ' + str(app))
+    check(tool.is_file() and not tool.is_symlink(), 'Missing createinstallmedia in ' + str(app))
     run('codesign', '--verify', '-R=anchor apple', str(tool))
     return str(tool)
 
@@ -92,10 +92,10 @@ def install(target, image, sizes, images, apps):
     dev = target[0]['DeviceIdentifier']
     spans = ranges(image)
     guard(target, True)
-    print('\nБудут удалены ВСЕ данные на', describe(target))
-    phrase = 'СТЕРЕТЬ ' + dev
-    if input('Для записи введите «' + phrase + '» или Enter для отмены: ') != phrase:
-        print('Отменено. Записи не было.')
+    print('\nWARNING: All partitions and files will be erased on', describe(target))
+    phrase = 'ERASE ' + dev
+    if input(f"Type {phrase} to erase this drive, or press Enter to cancel > ") != phrase:
+        print('Cancelled. Nothing was written.')
         return
     run('sudo', '-v')
     guard(target, True)
@@ -108,7 +108,7 @@ def install(target, image, sizes, images, apps):
                 f.seek(start)
                 while start < stop:
                     data = f.read(min(stop - start, 8 * MIB))
-                    check(data, 'Не удалось прочитать образ.')
+                    check(data, 'Cannot read the disk image.')
                     run('sudo', 'dd', 'of=' + raw, 'bs=512', 'seek=' + str(start // 512),
                         'conv=notrunc', input=data)
                     start += len(data)
@@ -117,29 +117,29 @@ def install(target, image, sizes, images, apps):
         guard(target)
         run('diskutil', 'mountDisk', dev)
     parts = guard(target)
-    check([p['Size'] for p in parts] == sizes, 'Разметка не совпадает. Запись остановлена.')
+    check([p['Size'] for p in parts] == sizes, 'Unexpected partition layout. Stopping.')
     for n in range(3, len(sizes) + 1):
         p = guard(target)[n - 1]
         check(p['Content'] == 'Apple_HFS' and p['Size'] == sizes[n - 1],
-              'Ожидался отдельный раздел macOS.')
+              'Expected a dedicated macOS partition.')
         run('diskutil', 'eraseVolume', 'JHFS+', 'USBMac%d' % n, dev + 's%d' % n)
-    check((mount(target, 2) / 'EFI/BOOT/BOOTX64.EFI').is_file(), 'Нет загрузчика Ventoy.')
+    check((mount(target, 2) / 'EFI/BOOT/BOOTX64.EFI').is_file(), 'Ventoy bootloader not found.')
     volume = mount(target, 1)
     for path, sha in images:
-        print('Копирую и проверяю', path.name, flush=True)
-        check(mount(target, 1) == volume, 'Изменился том Ventoy.')
+        print('Copying and verifying', path.name, flush=True)
+        check(mount(target, 1) == volume, 'The Ventoy volume changed.')
         dest = volume / path.name
         with path.open('rb') as src, dest.open('xb') as out:
             shutil.copyfileobj(src, out, 4 * MIB)
         run('sync')
-        check(digest(dest) == sha, 'Не совпадает SHA-256 копии ' + path.name)
+        check(digest(dest) == sha, 'SHA-256 mismatch for ' + path.name)
     for n, app in enumerate(apps, 3):
         tool = apple_tool(app)
         path = mount(target, n)
-        check(path.name == 'USBMac%d' % n, 'Неверный том для macOS.')
+        check(path.name == 'USBMac%d' % n, 'Unexpected macOS target volume.')
         run('sudo', tool, '--volume', str(path), '--nointeraction')
     run('sync')
     guard(target)
     run('diskutil', 'list', dev)
     run('diskutil', 'eject', dev)
-    print('Готово. Флешку можно извлечь.')
+    print('Done. You can unplug the USB drive.')

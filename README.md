@@ -1,28 +1,98 @@
 # USB Installer
 
-Консольная программа для macOS. Создаёт на съёмной флешке меню Ventoy для ISO и отдельные загрузочные тома для установщиков macOS. Интерфейс на русском языке.
+An interactive macOS terminal app for building a multiboot USB drive. Ventoy handles ISO files. Each macOS installer gets a separate bootable volume.
 
-**Запись стирает все разделы выбранного диска.** Сохраните нужные данные. Сначала проверьте план. Проект экспериментальный. Разметка проверена в QEMU, загрузка с реальной флешки пока не проверена.
+**Writing erases every partition on the selected drive.** Back up your files first. The layout has been tested in QEMU. Physical USB writes and booting on real computers have not been verified.
 
-## Запуск
+## Requirements
 
-Нужны macOS, Python 3.9+ в `/usr/bin/python3` из Command Line Tools и `qemu-system-x86_64` в стандартном пути Homebrew. Пакеты pip не нужны. Для записи потребуются права администратора и разрешение Терминалу на доступ к съёмному диску.
+Use macOS with Python 3.9+ at `/usr/bin/python3` from Command Line Tools. Building the disk also requires `qemu-system-x86_64` in a standard Homebrew location. No pip packages are needed. Check your environment before preparing a drive.
+
+```sh
+/usr/bin/python3 --version
+command -v qemu-system-x86_64
+```
+
+If Python is missing, install the Apple Command Line Tools with `xcode-select --install`. If you already use Homebrew, `brew install qemu` provides the emulator. Only the build and simulation need QEMU.
+
+## Quick start
+
+If you already cloned the project, open its directory and run `git pull --ff-only` to update it. Otherwise run the following commands.
 
 ```sh
 git clone https://github.com/rtmo0/usb-installer.git
 cd usb-installer
+```
+
+Put local files in the folders next to `usb-installer.sh` before launching the app. Git ignores their contents.
+
+| Folder | What to put there |
+| --- | --- |
+| [iso/](iso/) | Windows, Ubuntu, Fedora and other bootable ISO files |
+| [macos/](macos/) | Full Apple installer apps such as `Install macOS Tahoe.app` |
+
+Connect the destination USB drive. Start with a read-only check of the destination.
+
+```sh
+sh usb-installer.sh --list
 sh usb-installer.sh --check
+```
+
+1. **Choose images.** Downloads and Applications are also scanned. Project files appear with their folder prefix. Type the numbers you want, separated by spaces, then press Enter. Check the rows marked `[x]`. Press Enter again to continue.
+2. **Choose a USB drive.** Check its model, capacity and volume names. Type the number on the left. Only writable, removable, physical USB drives with 512-byte sectors up to 2 TiB are eligible. Keep all source files on your internal drive.
+3. **Review the plan.** Check the partition sizes and remaining space. The `--check` command stops here. It can download files you request to your Mac.
+
+To write, run `sh usb-installer.sh` without `--check` and select the images and drive again. Wait for Ventoy preparation. Type the exact confirmation shown, such as `ERASE disk5`, or press Enter to cancel. Run as your normal user. The app asks for administrator privileges after confirmation. Terminal needs access to removable volumes. Wait for ejection before unplugging the drive.
+
+## Example: Windows, Linux and macOS
+
+Your numbers depend on the files found. In this example, type `1 2 3 4` and press Enter. The picker shows which files were added.
+
+```text
+Step 1 of 3  /  Choose images
+  #    Selected    Size     Image
+  1      [x]     2.72 GiB   iso/Fedora.iso
+  2      [x]     8.43 GiB   iso/Windows11.iso
+  3      [x]     2.73 GiB   iso/Ubuntu-Server.iso
+  4      [x]        macOS   macos/Install macOS 27 Golden Gate.app
+
+  4 selected. Type numbers separated by spaces to add images.
+  Press Enter to choose a USB drive.
+```
+
+To add Tahoe, press `M`, choose a Tahoe release offered by Apple and select the downloaded installer. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
+
+```text
+Step 2 of 3  /  Choose a USB drive
+   1  disk5  SanDisk 3.2Gen1  61.50 GB  [NO NAME]
+```
+
+Choose `1` for that example. The review shows each ISO size, the reserved space for each Mac installer and estimated free space. If the check succeeds, run the following command for the actual write.
+
+```sh
 sh usb-installer.sh
 ```
 
-Запускайте от обычного пользователя. Программа вызывает sudo только после подтверждения записи.
+The check does not save selections. Select the same files again or pass explicit file paths to both commands. The following example skips the image menu but still asks for the target drive and confirmation before writing.
 
-1. Добавьте файлы из Загрузок и Программ по номерам через пробел либо введите полный путь. Для загрузки ISO укажите прямую HTTPS-ссылку на файл с расширением .iso и SHA-256 издателя. Для macOS выберите версию из каталога Apple и после загрузки укажите установщик.
-2. Выберите диск по модели, ёмкости и именам томов. Доступны физические съёмные USB с сектором 512 байт до 2 ТиБ. Внутренние диски, виртуальные носители и USB-накопители с признаком несъёмного диска исключены.
-3. Проверьте список файлов и запас места. Используйте исходники на внутреннем диске. Режим `--check` завершится на этом шаге. Если выбрать загрузку из сети, она сохранится на Mac даже в этом режиме.
-4. В обычном режиме дождитесь проверки временного образа. Для отмены нажмите Enter. Для стирания введите запрошенную фразу с номером диска. Не отключайте носитель до сообщения об извлечении.
+```sh
+sh usb-installer.sh --check iso/Fedora.iso iso/Windows11.iso iso/Ubuntu-Server.iso
+sh usb-installer.sh iso/Fedora.iso iso/Windows11.iso iso/Ubuntu-Server.iso
+```
 
-## Примеры
+## Image selection
+
+| Key | Action |
+| --- | --- |
+| Numbers | Add one or more images. Repeated numbers keep the same selection. |
+| Enter on an empty line | Continue with the checked images |
+| P | Add a local ISO or macOS .app by full path |
+| U | Download an ISO using a direct HTTPS link ending in .iso and the publisher’s SHA-256 |
+| M | Download a macOS version from Apple and select the installed app |
+| R | Remove selected images by number |
+| Q | Quit |
+
+## Command line
 
 ```sh
 ./usb-installer.sh --list
@@ -31,21 +101,33 @@ sh usb-installer.sh
 ./usb-installer.sh --check --disk disk5 --mac-gib 22 '/Applications/Install macOS Tahoe.app'
 ```
 
-Подставьте идентификатор из `--list`. Аргументы с путями заменяют выбор файлов через меню. `--simulate` задаёт размер временного диска в ГиБ и проверяет установку Ventoy и GPT без обращения к USB. Этот режим не копирует ISO и не запускает createinstallmedia.
+Use a drive ID from `--list`. File arguments skip the image picker. Simulation creates and validates a temporary Ventoy layout in GiB. It skips USB access, ISO copying and createinstallmedia.
 
-## Как это работает
+## Verification and storage
 
-- Для ISO проверяется сигнатура ISO/UDF. Программа вычисляет SHA-256 локальных файлов и сверяет копии после записи. Сверьте локальные файлы с контрольными суммами издателя самостоятельно. Для скачанных ISO ожидаемая сумма обязательна.
-- Установщики macOS загружает softwareupdate. Для каждого нужен полный .app с подписанным Apple createinstallmedia. Размер тома по умолчанию составляет минимум 21 ГиБ с запасом около 3 ГиБ сверх размера приложения. Фактические требования зависят от версии. Для увеличения используйте `--mac-gib`.
-- [Ventoy LiveCD 1.1.19](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19) ищется в Загрузках или скачивается с GitHub с проверкой SHA-256. Кэш ISO расположен в `~/Library/Caches/usb-installer`. Образы в репозиторий не входят.
-- QEMU без сети создаёт Ventoy на временном разреженном файле. Для этого нужна файловая система с поддержкой разреженных файлов, например APFS. Скрипт проверяет обе копии GPT и резервирует тома macOS. После подтверждения записываются занятые блоки образа, проверяются размеры разделов и копии ISO, затем запускается createinstallmedia.
-- Windows и Linux запускаются из Ventoy на совместимом оборудовании. Для macOS выберите отдельный том в меню запуска Mac. Запись x86-64 ISO на Mac с Apple Silicon не делает эти системы совместимыми с его процессором.
+- The app checks ISO/UDF signatures and compares the SHA-256 of copies against the originals. Verify local images against publisher checksums before use. HTTPS downloads require a matching SHA-256.
+- Apple installers use softwareupdate and an Apple-signed createinstallmedia. Each macOS volume reserves at least 21 GiB by default, allowing roughly 3 GiB above the app size. Use `--mac-gib` to increase the allocation if needed.
+- The app looks for [Ventoy LiveCD 1.1.19](https://github.com/ventoy/Ventoy/releases/tag/v1.1.19) in Downloads or fetches it from GitHub and verifies its SHA-256. Downloaded ISO files are cached under `~/Library/Caches/usb-installer`.
+- QEMU runs offline on a sparse temporary image. Use a filesystem that supports sparse files, such as APFS. The app validates both GPT copies before prompting for confirmation. It writes the allocated image extents, checks partition sizes, copies and verifies ISOs and runs createinstallmedia.
+- Select a macOS volume in Mac startup options. Use Ventoy for Windows and Linux on compatible hardware. An x86-64 ISO does not become compatible with Apple Silicon by copying it from a Mac.
 
-## Проверки
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| The picker comes back after entering numbers | Check the selected rows, then press Enter on a blank line. |
+| A file is missing | Place it directly in the appropriate directory and restart, or press P and paste its full path. The app does not search nested folders. |
+| No compatible USB drives | Run `diskutil list external physical` and compare with `sh usb-installer.sh --list`. External SSDs that report themselves as fixed disks are excluded. |
+| Not enough space | Restart with fewer images or use a larger drive. A nominal 64 GB drive is smaller than 64 GiB. |
+| SHA-256 mismatch | Stop and verify the link and checksum with the publisher. Replace the damaged local file if one is identified. |
+| Operation not permitted | Check Terminal’s removable-volume permission in macOS Privacy & Security, restart Terminal and recheck the drive. |
+| The write stopped after confirmation | Assume the USB is incomplete. Check the drive identity and the reported error before starting over. A new write will erase it again. |
+
+## Tests
 
 ```sh
 python3 -B -m unittest -v
 USB_QEMU_TEST=1 python3 -B -m unittest -v
 ```
 
-Второй вариант использует настоящий Ventoy LiveCD и временный файл. Тесты не записывают ничего на физический USB.
+The second command includes the real Ventoy LiveCD test on a temporary disk image. Neither command writes to a physical USB drive.

@@ -35,7 +35,7 @@ class Safety(unittest.TestCase):
 
     def test_cancel_before_sudo(self):
         with patch('disks.devices', return_value=[(usb(), [])]), patch('disks.ranges'), \
-             patch('builtins.input', return_value='СТЕРЕТЬ disk8'), patch('disks.run') as run:
+             patch('builtins.input', return_value='ERASE disk8'), patch('disks.run') as run:
             disks.install((usb(), []), None, [], [], [])
             run.assert_not_called()
 
@@ -87,3 +87,49 @@ class Safety(unittest.TestCase):
                 f.write(bytes(16))
                 with self.assertRaises(ValueError):
                     read_table(f, 1)
+
+
+class ImageSelection(unittest.TestCase):
+    def choose(self, answers):
+        import contextlib
+        import io
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            files = [Path(tmp) / (str(i) + '.iso') for i in range(1, 7)]
+            for path in files:
+                path.touch()
+            with patch('main.local_images', return_value=files), \
+                 patch('builtins.input', side_effect=answers), contextlib.redirect_stdout(output):
+                selected = main.select()
+        return [p.name for p in selected], output.getvalue()
+
+    def test_enter_continues_after_selection(self):
+        names, output = self.choose(['1 2 5 6', ''])
+        self.assertEqual(names, ['1.iso', '2.iso', '5.iso', '6.iso'])
+        self.assertEqual(output.count('[x]'), 4)
+        self.assertIn('Press Enter to choose a USB drive', output)
+
+    def test_add_remove_and_retry(self):
+        names, _ = self.choose(['', '9', '1 2', '1', 'r', '2', ''])
+        self.assertEqual(names, ['1.iso'])
+
+    def test_quit(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.choose(['q'])
+
+    def test_project_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('iso', 'macos', 'Downloads'):
+                (root / name).mkdir()
+            iso = root / 'iso/Linux.ISO'
+            app = root / 'macos/Install macOS Test.app'
+            legacy = root / 'Downloads/Other.iso'
+            iso.touch()
+            app.mkdir()
+            legacy.touch()
+            (root / 'iso'/main.LIVE).touch()
+            with patch('main.HERE', root), patch('main.DOWNLOADS', legacy.parent):
+                files = main.local_images()
+            self.assertEqual(files[:3], [iso, legacy, app])
+            self.assertNotIn(root / 'iso'/main.LIVE, files)
