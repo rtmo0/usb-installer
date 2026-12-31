@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/USB Installer.app"
-VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')}"
+VERSION="${VERSION:-$(git -C "$ROOT" describe --tags --abbrev=0 2>/dev/null | sed 's/^v//' || true)}"
 VERSION="${VERSION:-0.0.0}"
 VERSION="${VERSION#v}"
 REPOSITORY="${UPDATE_REPOSITORY:-rtmo0/usb-installer}"
@@ -21,15 +21,16 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 cd "$ROOT"
+rm -rf "$APP"
+rm -f build/USBInstaller.zip{,.sha256} build/USBInstaller-[0-9]*.dmg{,.sha256} build/commit
 [ -f Resources/AppIcon.icns ] || swift scripts/make-icon.swift
 
 echo "==> Building Swift targets ($VERSION)"
-swift build -c release --arch arm64 --arch x86_64 2>&1 | grep -vE '^\[[0-9]+/[0-9]+\]' || true
+swift build -c release --arch arm64 --arch x86_64
 PRODUCTS="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
 [ -x "$PRODUCTS/USBInstaller" ] && [ -x "$PRODUCTS/usb-installer" ] || { echo "Swift build failed" >&2; exit 1; }
 
 echo "==> Assembling $(basename "$APP")"
-rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PRODUCTS/USBInstaller" "$APP/Contents/MacOS/USBInstaller"
 cp "$PRODUCTS/usb-installer" "$APP/Contents/MacOS/usb-installer"

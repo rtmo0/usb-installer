@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build USB Installer.app",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/build.sh"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build and Open USB Installer.app",
+      "dependsOn": "Build USB Installer.app",
+      "type": "process",
+      "command": "open",
+      "args": ["build/USB Installer.app"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Package release",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/release.sh", "${input:releaseVersion}"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Publish release",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/release.sh", "${input:releaseVersion}", "--publish"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "releaseVersion", "type": "promptString", "description": "Release version (X.Y.Z)" }
+  ]
+}

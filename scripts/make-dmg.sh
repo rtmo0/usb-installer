@@ -29,8 +29,8 @@ sed "s/@VERSION@/$VERSION/g" "$ROOT/scripts/dmg/Read Me.txt" > "$STAGE/Read Me.t
 
 rm -f "$DEST/$NAME.dmg"
 hdiutil create -volname "USB Installer $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DEST/$NAME.dmg" >/dev/null
-(cd "$ROOT/build" && rm -f USBInstaller.zip && ditto -c -k --keepParent "USB Installer.app" USBInstaller.zip)
-[ "$DEST" -ef "$ROOT/build" ] || cp "$ROOT/build/USBInstaller.zip" "$DEST/USBInstaller.zip"
+rm -f "$DEST/USBInstaller.zip"
+ditto -c -k --keepParent "$APP" "$DEST/USBInstaller.zip"
 cd "$DEST"
 for f in "$NAME.dmg" USBInstaller.zip; do shasum -a 256 "$f" | awk '{print $1}' > "$f.sha256"; done
 git -C "$ROOT" rev-parse HEAD > commit 2>/dev/null || true

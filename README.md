@@ -74,6 +74,8 @@ swift test                       # unit tests
 VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh   # releases/1.0.0/ with DMG, zip and .sha256 (not committed)
 ```
 
+In VS Code, choose **Tasks → Run Task** and select **Build and Open USB Installer.app** to run locally. **Package release** runs tests, builds the app and verifies the DMG and updater ZIP in `releases/<version>/`. After success it removes older local packages created by these scripts. **Publish release** also publishes to GitHub from a clean, pushed `main` using an authenticated GitHub CLI. Use it only when Actions is not already releasing that commit.
+
 Releases are published by `.github/workflows/release.yml` on every push to `main`. The version is bumped from the latest `v*` tag: patch by default, `[minor]` or `[major]` in the commit message for bigger steps, `[skip release]` to skip. The icon is drawn by `scripts/make-icon.swift`.
 
 ## Legacy Python version

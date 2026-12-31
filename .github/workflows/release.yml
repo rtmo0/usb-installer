@@ -71,7 +71,9 @@ jobs:
 
       - name: Package
         if: env.SKIP != '1'
-        run: scripts/make-dmg.sh build
+        run: |
+          scripts/make-dmg.sh build
+          bash scripts/check-package.sh build "$VERSION"
 
       - name: Publish release
         if: env.SKIP != '1'
