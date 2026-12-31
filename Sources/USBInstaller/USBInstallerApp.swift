@@ -1,7 +1,19 @@
 import AppKit
 import SwiftUI
+import InstallerCore
 
 @main
+enum EntryPoint {
+    @MainActor static func main() {
+        let args = CommandLine.arguments
+        if args.dropFirst().first == "--write-plan" {
+            guard args.count == 3 else { exit(1) }
+            exit(Writer.runPlan(at: args[2]))
+        }
+        USBInstallerApp.main()
+    }
+}
+
 struct USBInstallerApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = AppModel()

@@ -198,7 +198,8 @@ final class AppModel: ObservableObject {
         FileManager.default.createFile(atPath: logURL.path, contents: nil)
 
         await set(.working(title: "Waiting for administrator password", detail: "", fraction: nil))
-        let result = try await Privileged.run(tool: Self.cliURL, arguments: ["write", planURL.path], log: logURL) { event in
+        // macOS checks the executable against the Full Disk Access grant for this app.
+        let result = try await Privileged.run(tool: Bundle.main.executableURL!, arguments: ["--write-plan", planURL.path], log: logURL) { event in
             Task { @MainActor in self.apply(event) }
         }
         await set(.finished(result))
@@ -215,11 +216,6 @@ final class AppModel: ObservableObject {
         case .done: phase = .finished(e.text)
         case .failed: phase = .failed(e.text)
         }
-    }
-
-    /// The CLI sits next to the app binary: Contents/MacOS in the bundle, or the SwiftPM build folder.
-    nonisolated static var cliURL: URL {
-        Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("usb-installer")
     }
 }
 

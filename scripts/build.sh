@@ -3,7 +3,7 @@
 #
 #   scripts/build.sh            # version from $VERSION, else the latest v* tag, else 0.0.0
 #
-# The app bundles the `usb-installer` command next to its executable; the app runs it as root
+# The app bundles the `usb-installer` command next to its executable; the app runs its own write mode as root
 # (through the standard administrator prompt) to erase and write the drive.
 
 set -euo pipefail

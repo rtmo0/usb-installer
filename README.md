@@ -48,7 +48,7 @@ The installer script opens **System Settings → Privacy & Security → Full Dis
 
 1. First check **Files & Folders → USB Installer → Removable Volumes** under **Privacy & Security**. Allow access if listed.
 2. If macOS still denies disk access, consider **Full Disk Access** only if you trust the app. It grants access to all files on your Mac, including private data. Click **+**, choose `/Applications/USB Installer.app`, and turn it on.
-3. Quit and reopen USB Installer. Back up the USB drive before retrying. **Writing erases the entire drive.**
+3. If access is enabled but fails after an update, remove the old Full Disk Access entry and add the installed copy again. The ad-hoc signature can change between builds. Quit and reopen USB Installer. Back up the USB drive before retrying. **Writing erases the entire drive.**
 
 For manual installs or older disk images, open the settings pane from Terminal with the following command. If the shortcut fails, navigate there manually.
 
@@ -66,7 +66,7 @@ The app checks GitHub Releases on launch and every 6 hours (toggle in Settings).
 
 1. Drop ISO files or `Install macOS *.app` into the window, or click **+**. ISO files in Downloads and installers in Applications are suggested under **Found on this Mac**.
 2. Click the cloud button to download a full macOS installer (`softwareupdate --list-full-installers`).
-3. Choose the USB drive, check the layout bar, click **Create Bootable USB** and confirm. macOS asks for an administrator password; the bundled `usb-installer write` job then lays out the drive.
+3. Choose the USB drive, check the layout bar, click **Create Bootable USB** and confirm. macOS asks for an administrator password; the app runs its write mode under the same executable identity that macOS checks for disk access.
 4. Boot the target computer from the drive: macOS volumes appear in Mac startup options, Windows and Linux boot through the Ventoy menu.
 
 How the drive is built, without QEMU: the app downloads the official Ventoy release (SHA-256 pinned), writes Ventoy's MBR boot code, GRUB core and VTOYEFI partition exactly as `VentoyWorker.sh` does in GPT mode, adds HFS+ partitions after VTOYEFI, formats with `newfs_exfat`/`newfs_hfs`, copies and SHA-256-verifies each ISO, and runs Apple's `createinstallmedia` for each macOS installer.

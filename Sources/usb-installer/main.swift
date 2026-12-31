@@ -64,17 +64,7 @@ do {
     case "write":
         guard args.count == 2 else { fail("usage: usb-installer write PLAN.json") }
         guard getuid() == 0 else { fail("The write job must run as root.") }
-        let emit: Writer.Emit = { event in print(event.line); fflush(stdout) }
-        do {
-            let plan = try JSONDecoder().decode(WritePlan.self, from: Data(contentsOf: URL(fileURLWithPath: args[1])))
-            let assets = try Ventoy.load(archive: URL(fileURLWithPath: args[1]).deletingLastPathComponent()
-                .appendingPathComponent(Ventoy.archiveName), into: FileManager.default.temporaryDirectory
-                .appendingPathComponent("usb-installer-\(UUID().uuidString)"))
-            try Writer(plan: plan, emit: emit).run(assets: assets)
-        } catch {
-            emit(WriteEvent(kind: .failed, text: error.localizedDescription))
-            exit(1)
-        }
+        exit(Writer.runPlan(at: args[1]))
 
     case "simulate":
         guard args.count >= 4, let gib = UInt64(args[1]), (2...2048).contains(gib) else {

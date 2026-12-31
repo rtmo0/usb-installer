@@ -69,6 +69,26 @@ public final class Writer {
         if !simulated { try Disks.guardDrive(plan.drive, layout: layout) }
     }
 
+    /// Shared by the standalone CLI and the app's administrator-only write mode.
+    public static func runPlan(at path: String) -> Int32 {
+        guard getuid() == 0 else {
+            print(WriteEvent(kind: .failed, text: "The write job must run as root.").line)
+            return 1
+        }
+        let emit: Writer.Emit = { event in print(event.line); fflush(stdout) }
+        do {
+            let plan = try JSONDecoder().decode(WritePlan.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+            let assets = try Ventoy.load(archive: URL(fileURLWithPath: path).deletingLastPathComponent()
+                .appendingPathComponent(Ventoy.archiveName), into: FileManager.default.temporaryDirectory
+                .appendingPathComponent("usb-installer-\(UUID().uuidString)"))
+            try Writer(plan: plan, emit: emit).run(assets: assets)
+            return 0
+        } catch {
+            emit(WriteEvent(kind: .failed, text: error.localizedDescription))
+            return 1
+        }
+    }
+
     public func run(assets: VentoyAssets) throws {
         try plan.validate()
         let layout = try DiskLayout(totalBytes: plan.drive.totalSize, macSizes: plan.apps.map(\.partitionSize))
