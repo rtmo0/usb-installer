@@ -1,7 +1,7 @@
 // Draws the app icon and writes Resources/AppIcon.icns.
 //   swift scripts/make-icon.swift
-// An aluminium USB stick in front of a fan of three colored layers (several systems on one
-// drive) on a midnight squircle.
+// A dark glass USB stick with a polished connector on a deep blue squircle. Three glowing
+// stripes on the stick are partitions: several systems on one drive.
 import AppKit
 import CoreGraphics
 
@@ -32,65 +32,71 @@ func fill(_ ctx: CGContext, _ path: CGPath, _ colors: [CGColor], from a: CGPoint
 func draw(_ ctx: CGContext, _ s: CGFloat) {
     ctx.scaleBy(x: s / 1024, y: s / 1024)
 
-    // Background: midnight-to-indigo squircle with a soft aurora.
+    // Background: deep blue squircle, light from the top, a faint violet glow behind the stick.
     let body = CGRect(x: 100, y: 100, width: 824, height: 824)
-    let squircle = rounded(body, 186)
+    let squircle = rounded(body, 185)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 24, color: rgb(0x000000, 0.4))
-    ctx.addPath(squircle); ctx.setFillColor(rgb(0x0F1029)); ctx.fillPath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -8), blur: 20, color: rgb(0x000000, 0.35))
+    ctx.addPath(squircle); ctx.setFillColor(rgb(0x0B1530)); ctx.fillPath()
     ctx.restoreGState()
+    fill(ctx, squircle, [rgb(0x2B4C9B), rgb(0x16245A), rgb(0x0A1230)], from: CGPoint(x: 512, y: 924), to: CGPoint(x: 512, y: 100))
     ctx.saveGState(); ctx.addPath(squircle); ctx.clip()
-    ctx.drawLinearGradient(gradient([rgb(0x1E1B4B), rgb(0x111827)]), start: CGPoint(x: 512, y: 924), end: CGPoint(x: 512, y: 100), options: [])
-    for (c, x, y, r) in [(0x7C3AED, 300.0, 760.0, 460.0), (0x0EA5E9, 780.0, 300.0, 440.0), (0xEC4899, 820.0, 820.0, 300.0)] {
-        ctx.drawRadialGradient(gradient([rgb(UInt32(c), 0.55), rgb(UInt32(c), 0)]), startCenter: CGPoint(x: x, y: y), startRadius: 0,
-                               endCenter: CGPoint(x: x, y: y), endRadius: r, options: [])
-    }
+    ctx.drawRadialGradient(gradient([rgb(0x8B5CF6, 0.45), rgb(0x8B5CF6, 0)]), startCenter: CGPoint(x: 512, y: 470), startRadius: 0,
+                           endCenter: CGPoint(x: 512, y: 470), endRadius: 380, options: [])
     ctx.restoreGState()
-    // Hairline rim.
-    ctx.addPath(rounded(body.insetBy(dx: 2, dy: 2), 184)); ctx.setStrokeColor(rgb(0xFFFFFF, 0.12)); ctx.setLineWidth(4); ctx.strokePath()
+    ctx.addPath(rounded(body.insetBy(dx: 1.5, dy: 1.5), 183.5)); ctx.setStrokeColor(rgb(0xFFFFFF, 0.14)); ctx.setLineWidth(3); ctx.strokePath()
 
-    // Fan of three translucent layers behind the stick: several systems on one drive.
-    let cards: [(CGFloat, UInt32, UInt32)] = [(-0.42, 0x38BDF8, 0x2563EB), (0.42, 0xF472B6, 0xDB2777), (0, 0xA78BFA, 0x7C3AED)]
-    for (angle, a, b) in cards {
-        ctx.saveGState()
-        ctx.translateBy(x: 512, y: 380); ctx.rotate(by: angle)
-        let card = rounded(CGRect(x: -150, y: -40, width: 300, height: 400), 56)
-        ctx.setShadow(offset: CGSize(width: 0, height: -14), blur: 34, color: rgb(0x000000, 0.35))
-        ctx.addPath(card); ctx.setFillColor(rgb(b)); ctx.fillPath()
-        ctx.setShadow(offset: .zero, blur: 0, color: nil)
-        fill(ctx, card, [rgb(a), rgb(b)], from: CGPoint(x: 0, y: 360), to: CGPoint(x: 0, y: -40))
-        fill(ctx, card, [rgb(0xFFFFFF, 0.28), rgb(0xFFFFFF, 0)], from: CGPoint(x: 0, y: 360), to: CGPoint(x: 0, y: 200))
-        ctx.addPath(card); ctx.setStrokeColor(rgb(0xFFFFFF, 0.25)); ctx.setLineWidth(3); ctx.strokePath()
-        ctx.restoreGState()
-    }
-
-    // Upright aluminium USB stick in front.
     ctx.saveGState()
     ctx.translateBy(x: 512, y: 0)
-    let plug = rounded(CGRect(x: -78, y: 640, width: 156, height: 150), 16)
+
+    // Connector: brushed steel shell with a dark tongue and two contacts.
+    let shell = rounded(CGRect(x: -96, y: 600, width: 192, height: 214), 18)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14, color: rgb(0x000000, 0.35))
-    ctx.addPath(plug); ctx.setFillColor(rgb(0xCBD5E1)); ctx.fillPath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 10, color: rgb(0x000000, 0.3))
+    ctx.addPath(shell); ctx.setFillColor(rgb(0xC7CED9)); ctx.fillPath()
     ctx.restoreGState()
-    fill(ctx, plug, [rgb(0x94A3B8), rgb(0xF8FAFC), rgb(0xCBD5E1), rgb(0x94A3B8)], from: CGPoint(x: -78, y: 0), to: CGPoint(x: 78, y: 0))
-    for x in [-44.0, 14.0] {
-        ctx.addPath(rounded(CGRect(x: x, y: 712, width: 30, height: 34), 5)); ctx.setFillColor(rgb(0x334155)); ctx.fillPath()
+    fill(ctx, shell, [rgb(0x8A94A6), rgb(0xE9EDF3), rgb(0xFFFFFF), rgb(0xC3CAD6), rgb(0x7D879A)],
+         from: CGPoint(x: -96, y: 0), to: CGPoint(x: 96, y: 0))
+    ctx.addPath(shell); ctx.setStrokeColor(rgb(0x5B6577, 0.6)); ctx.setLineWidth(2); ctx.strokePath()
+    for x in [-56.0, 20.0] {
+        let hole = rounded(CGRect(x: x, y: 722, width: 36, height: 40), 6)
+        fill(ctx, hole, [rgb(0x1E2533), rgb(0x3A4458)], from: CGPoint(x: 0, y: 762), to: CGPoint(x: 0, y: 722))
     }
-    let stick = rounded(CGRect(x: -128, y: 190, width: 256, height: 470), 64)
+
+    // Body: dark glass with a soft sheen and a fine light rim.
+    let stick = rounded(CGRect(x: -150, y: 170, width: 300, height: 470), 76)
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -26), blur: 46, color: rgb(0x000000, 0.55))
-    ctx.addPath(stick); ctx.setFillColor(rgb(0xE5E7EB)); ctx.fillPath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -24), blur: 44, color: rgb(0x000000, 0.55))
+    ctx.addPath(stick); ctx.setFillColor(rgb(0x1A1F33)); ctx.fillPath()
     ctx.restoreGState()
-    fill(ctx, stick, [rgb(0x9CA3AF), rgb(0xF9FAFB), rgb(0xE5E7EB), rgb(0xA1A1AA)], from: CGPoint(x: -128, y: 0), to: CGPoint(x: 128, y: 0))
-    fill(ctx, stick, [rgb(0xFFFFFF, 0.5), rgb(0xFFFFFF, 0)], from: CGPoint(x: 0, y: 660), to: CGPoint(x: 0, y: 540))
-    // Glowing light strip.
-    let strip = rounded(CGRect(x: -22, y: 260, width: 44, height: 300), 22)
+    fill(ctx, stick, [rgb(0x343B57), rgb(0x1B2036), rgb(0x10131F)], from: CGPoint(x: 0, y: 640), to: CGPoint(x: 0, y: 170))
+    ctx.saveGState(); ctx.addPath(stick); ctx.clip()
+    let sheen = CGMutablePath()
+    sheen.move(to: CGPoint(x: -150, y: 640)); sheen.addLine(to: CGPoint(x: 150, y: 640))
+    sheen.addLine(to: CGPoint(x: 150, y: 520)); sheen.addQuadCurve(to: CGPoint(x: -150, y: 420), control: CGPoint(x: 0, y: 440))
+    sheen.closeSubpath()
+    fill(ctx, sheen, [rgb(0xFFFFFF, 0.16), rgb(0xFFFFFF, 0.02)], from: CGPoint(x: 0, y: 640), to: CGPoint(x: 0, y: 420))
+    ctx.restoreGState()
+    ctx.addPath(rounded(CGRect(x: -148.5, y: 171.5, width: 297, height: 467), 74.5))
+    ctx.setStrokeColor(rgb(0xFFFFFF, 0.22)); ctx.setLineWidth(3); ctx.strokePath()
+
+    // Three glowing partition stripes.
+    let stripes: [(CGFloat, UInt32, UInt32)] = [(470, 0x67E8F9, 0x3B82F6), (380, 0xC4B5FD, 0x8B5CF6), (290, 0xF9A8D4, 0xEC4899)]
+    for (y, a, b) in stripes {
+        let bar = rounded(CGRect(x: -92, y: y, width: 184, height: 52), 26)
+        ctx.saveGState()
+        ctx.setShadow(offset: .zero, blur: 26, color: rgb(b, 0.85))
+        ctx.addPath(bar); ctx.setFillColor(rgb(b)); ctx.fillPath()
+        ctx.restoreGState()
+        fill(ctx, bar, [rgb(a), rgb(b)], from: CGPoint(x: -92, y: y + 52), to: CGPoint(x: 92, y: y))
+        fill(ctx, rounded(CGRect(x: -84, y: y + 28, width: 168, height: 18), 9), [rgb(0xFFFFFF, 0.45), rgb(0xFFFFFF, 0)],
+             from: CGPoint(x: 0, y: y + 46), to: CGPoint(x: 0, y: y + 28))
+    }
+    // Status light.
     ctx.saveGState()
-    ctx.setShadow(offset: .zero, blur: 30, color: rgb(0xA78BFA, 0.9))
-    ctx.addPath(strip); ctx.setFillColor(rgb(0xA78BFA)); ctx.fillPath()
+    ctx.setShadow(offset: .zero, blur: 12, color: rgb(0x4ADE80, 0.9))
+    ctx.addEllipse(in: CGRect(x: -11, y: 214, width: 22, height: 22)); ctx.setFillColor(rgb(0x4ADE80)); ctx.fillPath()
     ctx.restoreGState()
-    fill(ctx, strip, [rgb(0x38BDF8), rgb(0xA78BFA), rgb(0xF472B6)], from: CGPoint(x: 0, y: 560), to: CGPoint(x: 0, y: 260))
-    ctx.addPath(stick); ctx.setStrokeColor(rgb(0xFFFFFF, 0.6)); ctx.setLineWidth(3); ctx.strokePath()
     ctx.restoreGState()
 }
 
