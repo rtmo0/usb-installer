@@ -28,3 +28,7 @@ vmlinuz
 !/iso/.gitkeep
 /macos/*
 !/macos/.gitkeep
+
+.build/
+/build/
+.swiftpm/

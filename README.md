@@ -1,5 +1,46 @@
 # USB Installer
 
+A native macOS app (Swift, no third-party dependencies) that builds one USB drive with several operating systems: any number of bootable ISO files through [Ventoy](https://www.ventoy.net) plus one or more macOS installers, each on its own partition. It can download current and earlier full macOS installers from Apple and updates itself from GitHub Releases.
+
+**Writing erases every partition on the selected drive.** Back up your files first.
+
+## Download
+
+Get `USBInstaller-<version>.dmg` from [Releases](https://github.com/rtmo0/usb-installer/releases/latest), open it and drag **USB Installer** to Applications. The app is ad-hoc signed, not notarized: on first launch right-click it and choose **Open** (or allow it in System Settings → Privacy & Security). Later versions install themselves through the built-in updater.
+
+## Swift app
+
+Requires macOS 14+. Build with Xcode command line tools:
+
+```sh
+scripts/build.sh                 # build/USB Installer.app (universal, ad-hoc signed)
+open "build/USB Installer.app"
+swift test                       # unit tests
+```
+
+1. Drop ISO files or `Install macOS *.app` into the window, or click **+**. ISO files in Downloads and installers in Applications are suggested automatically.
+2. Click the cloud button to download a full macOS installer. The list shows every version Apple offers for this Mac (`softwareupdate --list-full-installers`), grouped by release.
+3. Choose the USB drive, check the layout bar, click **Create Bootable USB** and confirm. macOS asks for an administrator password; the bundled `usb-installer write` job then lays out the drive.
+
+How the drive is built, without QEMU: the app downloads the official Ventoy release (SHA-256 pinned), writes Ventoy's MBR boot code, GRUB core and VTOYEFI partition exactly as `VentoyWorker.sh` does in GPT mode, adds HFS+ partitions after VTOYEFI, formats with `newfs_exfat`/`newfs_hfs`, copies and SHA-256-verifies each ISO, and runs Apple's `createinstallmedia` for each macOS installer.
+
+Command line (inside the bundle at `Contents/MacOS/usb-installer`):
+
+```sh
+usb-installer --list                       # eligible USB drives
+usb-installer --check disk5 a.iso b.app    # plan only, no writes
+usb-installer simulate 8 /tmp/disk.img a.iso   # full ISO flow on a disk image, no root needed
+```
+
+Updates: the app checks `github.com/rtmo0/usb-installer/releases/latest` on launch and every 6 hours (toggle in Settings), downloads `USBInstaller.zip`, verifies `USBInstaller.zip.sha256` and the signature, replaces itself and relaunches. Push a `v*` tag to publish a release via `.github/workflows/release.yml`.
+
+The icon is drawn by `scripts/make-icon.swift`.
+
+## Legacy Python version
+
+The original terminal version below still works and is kept until the Swift app has been verified on real hardware.
+
+
 An interactive macOS terminal app for building a multiboot USB drive. Ventoy handles ISO files. Each macOS installer gets a separate bootable volume.
 
 **Writing erases every partition on the selected drive.** Back up your files first. The layout has been tested in QEMU. Physical USB writes and booting on real computers have not been verified.
@@ -62,7 +103,7 @@ Step 1 of 3  /  Choose images
 
 Use the arrow keys to reach the download and local file actions below the images. Apple limits downloads by Mac model. For releases marked **Local installer required**, use P to add a full installer app or put it in `macos/` before starting.
 
-To add Tahoe, press `T`, choose a Tahoe release offered by Apple and select the downloaded installer. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
+Select Golden Gate, Tahoe or Sequoia directly in the image list. When a full local installer is missing, confirming a Download row fetches the latest release Apple offers for this Mac. Use `T` for a specific Tahoe release. Otherwise press Enter on the empty prompt. At the drive screen, enter the **row number** next to your USB drive. An example with a single drive looks like this.
 
 ```text
 Step 2 of 3  /  Choose a USB drive

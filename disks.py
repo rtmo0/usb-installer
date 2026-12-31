@@ -103,12 +103,16 @@ def mount(target, n):
     return path
 
 
+def has_mac_image(app):
+    support = app / 'Contents/SharedSupport'
+    payloads = (support / 'SharedSupport.dmg', support / 'InstallESD.dmg')
+    return any(p.is_file() and not p.is_symlink() and p.stat().st_size > 0 for p in payloads)
+
+
 def apple_tool(app):
     tool = app / 'Contents/Resources/createinstallmedia'
     check(tool.is_file() and not tool.is_symlink(), 'Missing createinstallmedia in ' + str(app))
-    support = app / 'Contents/SharedSupport'
-    payloads = (support / 'SharedSupport.dmg', support / 'InstallESD.dmg')
-    check(any(p.is_file() and not p.is_symlink() and p.stat().st_size > 0 for p in payloads),
+    check(has_mac_image(app),
           f'Incomplete macOS installer: {app.name}. Missing or empty installation image in '
           'Contents/SharedSupport. Get a full installer from Apple before writing.')
     run('codesign', '--verify', '-R=anchor apple', str(tool))

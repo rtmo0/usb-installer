@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from disks import apple_tool, describe, devices, digest, install, run
+from disks import apple_tool, describe, devices, digest, has_mac_image, install, run
 from layout import GIB, MIB, capacity, check, finish
 
 HERE = Path(__file__).resolve().parent
@@ -150,7 +150,7 @@ RECENT_MACOS = [('27', 'Golden Gate'), ('26', 'Tahoe'), ('15', 'Sequoia'),
                 ('14', 'Sonoma'), ('13', 'Ventura')]
 
 
-def fetch_mac(tahoe=False):
+def fetch_mac(tahoe=False, *, latest=None):
     print('Checking available macOS versions with Apple...', flush=True)
     try:
         listing = sp.check_output(['softwareupdate', '--list-full-installers'], text=True, timeout=90)
@@ -160,7 +160,9 @@ def fetch_mac(tahoe=False):
     check(rows, 'Apple returned no available installers.')
     family = 'Tahoe' if tahoe else None
     major = '26'
-    if not tahoe:
+    if latest:
+        major, family = latest
+    elif not tahoe:
         labels = []
         for number, name in RECENT_MACOS:
             available = sum(v.startswith(number + '.') for _, v in rows)
@@ -174,12 +176,23 @@ def fetch_mac(tahoe=False):
     if family:
         rows = [(a, b) for a, b in rows if b.startswith(major + '.')]
         check(rows, f'{family}: put the full .app in macos/ or use P to add it.')
-    title, version = rows[menu('Available macOS installers', [a + '  ' + b for a, b in rows])]
+    if latest:
+        title, version = max(rows, key=lambda row: tuple(map(int, row[1].split('.'))))
+    else:
+        title, version = rows[menu('Available macOS installers', [a + '  ' + b for a, b in rows])]
     print(f'Downloading {title} {version} to Applications...', flush=True)
     run('softwareupdate', '--fetch-full-installer', '--full-installer-version', version)
     apps = sorted(Path('/Applications').glob('Install macOS*.app'))
     if family:
         apps = [p for p in apps if family.lower() in p.name.lower()]
+    if latest:
+        app = Path('/Applications') / f'Install {title}.app'
+        if app not in apps:
+            matches = [p for p in apps if has_mac_image(p)]
+            check(len(matches) == 1, f'No unique full installer found for {title} after download.')
+            app = matches[0]
+        apple_tool(app)
+        return app
     check(apps, 'Select the downloaded .app by path instead.')
     return apps[menu('Choose the downloaded installer for ' + title, [p.name for p in apps])]
 
@@ -196,6 +209,14 @@ def local_images():
 
 def select(next_step='choose a USB drive'):
     paths = list(dict.fromkeys(p.resolve() for p in local_images()))
+    for release in RECENT_MACOS[:3]:
+        apps = [p for p in paths if isinstance(p, Path) and p.suffix.lower() == '.app'
+                and release[1].lower() in p.name.lower()]
+        for app in apps:
+            if not has_mac_image(app):
+                paths.remove(app)
+        if not any(app in paths for app in apps):
+            paths.append(release)
     selected = []
     cursor = 0
     message = ''
@@ -203,9 +224,12 @@ def select(next_step='choose a USB drive'):
     def image_rows():
         rows = []
         for path in paths:
+            mark = '[x]' if path in selected else '[ ]'
+            if isinstance(path, tuple):
+                rows.append(f'{mark}     Download   macOS {path[0]} {path[1]}')
+                continue
             size = ('macOS' if path.suffix.lower() == '.app'
                     else f'{path.stat().st_size / GIB:.2f} GiB')
-            mark = '[x]' if path in selected else '[ ]'
             label = path.relative_to(HERE) if HERE in path.parents else path.name
             rows.append(f'{mark}    {size:>9}   {label}')
         return rows
@@ -240,9 +264,14 @@ def select(next_step='choose a USB drive'):
             action = input('> ').strip()
         if action.lower() == 'q':
             raise KeyboardInterrupt
-        if not action and selected:
-            return selected
         try:
+            if not action and selected:
+                for i, item in enumerate(selected):
+                    if isinstance(item, tuple):
+                        app = fetch_mac(latest=item).resolve()
+                        paths[paths.index(item)] = app
+                        selected[i] = app
+                return selected
             if action.lower() == 'p':
                 path = Path(input('Full path to .iso or .app > ').strip().strip('"').strip("'")).expanduser()
                 check(path.is_absolute() and path.exists(), 'Enter a valid absolute path.')

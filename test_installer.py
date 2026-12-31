@@ -124,8 +124,23 @@ class ImageSelection(unittest.TestCase):
         self.assertIn('Press Enter to choose a USB drive', output)
 
     def test_add_remove_and_retry(self):
-        names, _ = self.choose(['', '9', '1 2', '1', 'r', '2', ''])
+        names, _ = self.choose(['', '10', '1 2', '1', 'r', '2', ''])
         self.assertEqual(names, ['1.iso'])
+
+    def test_download_selected_only(self):
+        with patch('main.fetch_mac', return_value=Path('/Applications/Install macOS Tahoe.app')) as fetch:
+            names, output = self.choose(['7 8', 'r', '7', ''])
+        self.assertEqual(names, ['Install macOS Tahoe.app'])
+        fetch.assert_called_once_with(latest=('26', 'Tahoe'))
+        for label in ('27 Golden Gate', '26 Tahoe', '15 Sequoia'):
+            self.assertIn(label, output)
+
+    def test_incomplete_app_becomes_download(self):
+        app = Path('/Applications/Install macOS 27 Golden Gate.app')
+        with patch('main.local_images', return_value=[app]), patch('main.has_mac_image', return_value=False), \
+             patch('main.fetch_mac', return_value=app) as fetch, patch('builtins.input', side_effect=['1', '']):
+            self.assertEqual(main.select(), [app])
+            fetch.assert_called_once_with(latest=('27', 'Golden Gate'))
 
     def test_quit(self):
         with self.assertRaises(KeyboardInterrupt):
@@ -158,6 +173,16 @@ class TerminalPicker(unittest.TestCase):
         self.assertEqual(main.picker(screen, 'Images', ['A', 'B'], selected=0), (1, 'toggle'))
         screen.get_wch.side_effect = [main.curses.KEY_UP, '\n']
         self.assertEqual(main.picker(screen, 'USB', ['A', 'B']), (1, '2'))
+
+    def test_latest_mac(self):
+        listing = 'Title: macOS Tahoe, Version: 26.9,\nTitle: macOS Tahoe, Version: 26.10,'
+        app = Path('/Applications/Install macOS Tahoe.app')
+        with patch('main.sp.check_output', return_value=listing), patch('main.run') as run, \
+             patch('main.apple_tool') as verify, patch.object(Path, 'glob', return_value=[app]):
+            self.assertEqual(main.fetch_mac(latest=('26', 'Tahoe')), app)
+            run.assert_called_once_with('softwareupdate', '--fetch-full-installer',
+                                        '--full-installer-version', '26.10')
+            verify.assert_called_once_with(app)
 
     def test_tahoe_only(self):
         listing = 'Title: macOS Golden Gate, Version: 27.3.1,\nTitle: macOS Tahoe, Version: 26.5,'
