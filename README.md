@@ -1,48 +1,80 @@
-# USB Installer
+<p align="center"><img src="docs/images/icon.png" width="128" alt="USB Installer icon"></p>
 
-A native macOS app (Swift, no third-party dependencies) that builds one USB drive with several operating systems: any number of bootable ISO files through [Ventoy](https://www.ventoy.net) plus one or more macOS installers, each on its own partition. It can download current and earlier full macOS installers from Apple and updates itself from GitHub Releases.
+<h1 align="center">USB Installer</h1>
+<p align="center"><strong>Windows, Linux and macOS on one USB drive.</strong><br>
+A native macOS app that builds a multiboot installer drive from your ISO files and Apple's macOS installers.</p>
 
-**Writing erases every partition on the selected drive.** Back up your files first.
+<p align="center">
+  <a href="https://github.com/rtmo0/usb-installer/releases/latest"><strong>Download USB Installer</strong></a> &nbsp; · &nbsp;
+  <a href="#install">Install</a> &nbsp; · &nbsp;
+  <a href="#build-from-source">Build from source</a>
+</p>
 
-## Download
+[![USB Installer with four ISO files and a selected SanDisk drive](docs/images/main.png)](docs/images/main.png)
 
-Get `USBInstaller-<version>.dmg` from [Releases](https://github.com/rtmo0/usb-installer/releases/latest). The app is free and not notarized by Apple, so macOS warns the first time. Open the disk image and run its installer script in Terminal; it copies the app to Applications and removes the quarantine flag:
+> [!WARNING]
+> **Writing erases every partition on the selected drive.** Back up your files first.
+
+## What it does
+
+| You do | The app does |
+| --- | --- |
+| **Drop ISO files** for Windows, Ubuntu, Fedora, Debian and others, or pick ones found in Downloads. | Puts them on one exFAT partition that boots through [Ventoy](https://www.ventoy.net), copies each file and verifies it by SHA-256. |
+| **Add macOS installers** from Applications or download them from Apple inside the app. | Gives each installer its own partition and runs Apple's `createinstallmedia`. |
+| **Choose the USB drive** and check the layout bar. | Shows every partition, its size and the space left for more ISO files later. |
+| **Click Create Bootable USB** and enter your password. | Lays out the drive with no third-party tools besides the pinned official Ventoy release. |
+
+## Screenshots
+
+Select a screenshot to see it at full resolution.
+
+| [![Four ISO files on a SanDisk drive with the partition layout](docs/images/main.png)](docs/images/main.png) | [![Download macOS sheet listing Golden Gate, Tahoe and Sequoia](docs/images/download-macos.png)](docs/images/download-macos.png) |
+| --- | --- |
+| **See the layout before writing.** Ventoy, its boot partition and free space on the chosen drive. | **Get any full macOS installer.** Every version Apple offers for this Mac, grouped by release. |
+
+## Install
+
+Download `USBInstaller-<version>.dmg` from [Releases](https://github.com/rtmo0/usb-installer/releases/latest). The app is free and not notarized by Apple, so macOS warns the first time. Open the disk image and run its installer script in Terminal; it copies the app to Applications and removes the quarantine flag:
 
 ```sh
 bash "/Volumes/USB Installer <version>/Install USB Installer.command"
 ```
 
-By hand instead: drag **USB Installer** to Applications, then run `xattr -dr com.apple.quarantine "/Applications/USB Installer.app"`, or open it once and allow it in **System Settings → Privacy & Security → Open Anyway**. Later versions install themselves through the built-in updater.
+By hand instead: drag **USB Installer** to Applications, then run `xattr -dr com.apple.quarantine "/Applications/USB Installer.app"`, or open it once and allow it in **System Settings → Privacy & Security → Open Anyway**.
 
-To build a release locally: `VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh` puts the disk image, `USBInstaller.zip` and their `.sha256` files into `releases/1.0.0/` (not committed).
+Later versions install themselves: the app checks GitHub Releases on launch and every 6 hours (toggle in Settings), downloads `USBInstaller.zip`, verifies `USBInstaller.zip.sha256` and the signature, replaces itself and relaunches.
 
-## Swift app
+## How to use
 
-Requires macOS 14+. Build with Xcode command line tools:
+1. Drop ISO files or `Install macOS *.app` into the window, or click **+**. ISO files in Downloads and installers in Applications are suggested under **Found on this Mac**.
+2. Click the cloud button to download a full macOS installer (`softwareupdate --list-full-installers`).
+3. Choose the USB drive, check the layout bar, click **Create Bootable USB** and confirm. macOS asks for an administrator password; the bundled `usb-installer write` job then lays out the drive.
+4. Boot the target computer from the drive: macOS volumes appear in Mac startup options, Windows and Linux boot through the Ventoy menu.
+
+How the drive is built, without QEMU: the app downloads the official Ventoy release (SHA-256 pinned), writes Ventoy's MBR boot code, GRUB core and VTOYEFI partition exactly as `VentoyWorker.sh` does in GPT mode, adds HFS+ partitions after VTOYEFI, formats with `newfs_exfat`/`newfs_hfs`, copies and SHA-256-verifies each ISO, and runs Apple's `createinstallmedia` for each macOS installer.
+
+## Command line
+
+The bundle contains `Contents/MacOS/usb-installer`:
+
+```sh
+usb-installer --list                           # eligible USB drives
+usb-installer --check disk5 a.iso b.app        # plan only, no writes
+usb-installer simulate 8 /tmp/disk.img a.iso   # full ISO flow on a disk image, no root needed
+```
+
+## Build from source
+
+Requires macOS 14+ and the Xcode command line tools. No third-party Swift packages.
 
 ```sh
 scripts/build.sh                 # build/USB Installer.app (universal, ad-hoc signed)
 open "build/USB Installer.app"
 swift test                       # unit tests
+VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh   # releases/1.0.0/ with DMG, zip and .sha256 (not committed)
 ```
 
-1. Drop ISO files or `Install macOS *.app` into the window, or click **+**. ISO files in Downloads and installers in Applications are suggested automatically.
-2. Click the cloud button to download a full macOS installer. The list shows every version Apple offers for this Mac (`softwareupdate --list-full-installers`), grouped by release.
-3. Choose the USB drive, check the layout bar, click **Create Bootable USB** and confirm. macOS asks for an administrator password; the bundled `usb-installer write` job then lays out the drive.
-
-How the drive is built, without QEMU: the app downloads the official Ventoy release (SHA-256 pinned), writes Ventoy's MBR boot code, GRUB core and VTOYEFI partition exactly as `VentoyWorker.sh` does in GPT mode, adds HFS+ partitions after VTOYEFI, formats with `newfs_exfat`/`newfs_hfs`, copies and SHA-256-verifies each ISO, and runs Apple's `createinstallmedia` for each macOS installer.
-
-Command line (inside the bundle at `Contents/MacOS/usb-installer`):
-
-```sh
-usb-installer --list                       # eligible USB drives
-usb-installer --check disk5 a.iso b.app    # plan only, no writes
-usb-installer simulate 8 /tmp/disk.img a.iso   # full ISO flow on a disk image, no root needed
-```
-
-Updates: the app checks `github.com/rtmo0/usb-installer/releases/latest` on launch and every 6 hours (toggle in Settings), downloads `USBInstaller.zip`, verifies `USBInstaller.zip.sha256` and the signature, replaces itself and relaunches. Push a `v*` tag to publish a release via `.github/workflows/release.yml`.
-
-The icon is drawn by `scripts/make-icon.swift`.
+Releases are published by `.github/workflows/release.yml` on every push to `main`. The version is bumped from the latest `v*` tag: patch by default, `[minor]` or `[major]` in the commit message for bigger steps, `[skip release]` to skip. The icon is drawn by `scripts/make-icon.swift`.
 
 ## Legacy Python version
 
