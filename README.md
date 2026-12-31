@@ -6,7 +6,15 @@ A native macOS app (Swift, no third-party dependencies) that builds one USB driv
 
 ## Download
 
-Get `USBInstaller-<version>.dmg` from [Releases](https://github.com/rtmo0/usb-installer/releases/latest), open it and drag **USB Installer** to Applications. The app is ad-hoc signed, not notarized: on first launch right-click it and choose **Open** (or allow it in System Settings → Privacy & Security). Later versions install themselves through the built-in updater.
+Get `USBInstaller-<version>.dmg` from [Releases](https://github.com/rtmo0/usb-installer/releases/latest). The app is free and not notarized by Apple, so macOS warns the first time. Open the disk image and run its installer script in Terminal; it copies the app to Applications and removes the quarantine flag:
+
+```sh
+bash "/Volumes/USB Installer <version>/Install USB Installer.command"
+```
+
+By hand instead: drag **USB Installer** to Applications, then run `xattr -dr com.apple.quarantine "/Applications/USB Installer.app"`, or open it once and allow it in **System Settings → Privacy & Security → Open Anyway**. Later versions install themselves through the built-in updater.
+
+To build a release locally: `VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh` puts the disk image, `USBInstaller.zip` and their `.sha256` files into `releases/1.0.0/` (not committed).
 
 ## Swift app
 

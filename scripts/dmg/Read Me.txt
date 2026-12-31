@@ -1,0 +1,51 @@
+USB INSTALLER — MULTIBOOT USB DRIVES ON MACOS
+https://github.com/rtmo0/usb-installer
+
+USB Installer is free and open source. It is not notarized by Apple, so macOS
+warns the first time you open it. Install it in one of these ways:
+
+1. Easiest: Terminal
+   Open Terminal (Applications → Utilities) and run:
+
+       bash "/Volumes/USB Installer @VERSION@/Install USB Installer.command"
+
+   (Or type "bash " and drag "Install USB Installer.command" from this window
+   into Terminal, then press Return.) It copies the app to Applications,
+   removes the quarantine flag and opens it.
+
+2. By hand
+   Drag USB Installer into Applications. Then in Terminal:
+
+       xattr -dr com.apple.quarantine "/Applications/USB Installer.app"
+       open "/Applications/USB Installer.app"
+
+   Or, without Terminal: open the app once, click Done, go to System Settings →
+   Privacy & Security and click Open Anyway.
+
+Later versions install themselves through the built-in updater.
+
+
+USB INSTALLER — МУЛЬТИЗАГРУЗОЧНЫЕ ФЛЕШКИ НА MACOS
+
+USB Installer бесплатный и с открытым кодом. Он не нотаризован Apple, поэтому
+при первом запуске macOS предупреждает. Установите одним из способов:
+
+1. Проще всего: Терминал
+   Откройте Терминал (Программы → Утилиты) и выполните:
+
+       bash "/Volumes/USB Installer @VERSION@/Install USB Installer.command"
+
+   (Или наберите "bash " и перетащите «Install USB Installer.command» из этого
+   окна в Терминал, затем нажмите Return.) Скрипт скопирует приложение в
+   Программы, снимет флаг карантина и запустит его.
+
+2. Вручную
+   Перетащите USB Installer в Программы. Затем в Терминале:
+
+       xattr -dr com.apple.quarantine "/Applications/USB Installer.app"
+       open "/Applications/USB Installer.app"
+
+   Или без Терминала: откройте приложение, нажмите «Готово», затем Системные
+   настройки → Конфиденциальность и безопасность → «Всё равно открыть».
+
+Новые версии устанавливаются сами через встроенное обновление.

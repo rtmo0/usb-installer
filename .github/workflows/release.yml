@@ -38,14 +38,7 @@ jobs:
           scripts/build.sh
 
       - name: Package
-        run: |
-          cd build
-          ditto -c -k --keepParent "USB Installer.app" USBInstaller.zip
-          shasum -a 256 USBInstaller.zip | awk '{print $1}' > USBInstaller.zip.sha256
-          V="${VERSION#v}"
-          mkdir dmg && cp -R "USB Installer.app" dmg/ && ln -s /Applications dmg/Applications
-          hdiutil create -volname "USB Installer $V" -srcfolder dmg -format UDZO "USBInstaller-$V.dmg"
-          shasum -a 256 "USBInstaller-$V.dmg" | awk '{print $1}' > "USBInstaller-$V.dmg.sha256"
+        run: scripts/make-dmg.sh build
 
       - name: Publish release
         env:
