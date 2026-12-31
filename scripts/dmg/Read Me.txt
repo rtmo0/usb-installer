@@ -22,7 +22,11 @@ warns the first time you open it. Install it in one of these ways:
    Or, without Terminal: open the app once, click Done, go to System Settings →
    Privacy & Security and click Open Anyway.
 
-Later versions install themselves through the built-in updater.
+The script opens Full Disk Access in System Settings. Only you can approve it.
+First check Privacy & Security → Files & Folders → USB Installer → Removable Volumes.
+If writing is still denied and you trust the app, add /Applications/USB Installer.app
+under Full Disk Access (+), enable it and restart the app. This grants access to
+all files on your Mac. The administrator password alone does not grant this access.
 
 
 USB INSTALLER — МУЛЬТИЗАГРУЗОЧНЫЕ ФЛЕШКИ НА MACOS
@@ -48,4 +52,12 @@ USB Installer бесплатный и с открытым кодом. Он не 
    Или без Терминала: откройте приложение, нажмите «Готово», затем Системные
    настройки → Конфиденциальность и безопасность → «Всё равно открыть».
 
-Новые версии устанавливаются сами через встроенное обновление.
+Скрипт открывает «Полный доступ к диску». Подтвердить доступ нужно вручную.
+Сначала проверьте «Конфиденциальность и безопасность» → «Файлы и папки» →
+USB Installer → «Съёмные тома». Если запись по-прежнему запрещена и вы доверяете
+приложению, в разделе «Полный доступ к диску» нажмите «+», добавьте
+/Applications/USB Installer.app, включите доступ и перезапустите приложение.
+Это даёт доступ ко всем файлам Mac. Пароль администратора сам его не даёт.
+
+Use Check for Updates in the app to install a new version.
+Для обновления выберите Check for Updates в меню приложения.

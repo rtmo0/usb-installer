@@ -34,3 +34,21 @@ $SUDO xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
 
 echo "Done. Opening USB Installer."
 open "$TARGET"
+
+cat <<'HELP'
+
+macOS requires you to approve disk access yourself.
+Check Privacy & Security → Files & Folders → USB Installer → Removable Volumes first.
+If access is still denied, Full Disk Access allows access to all files on this Mac.
+If you trust USB Installer, click +, select /Applications/USB Installer.app,
+enable it, then quit and reopen the app.
+
+macOS требует ручного подтверждения доступа. Сначала проверьте доступ к съёмным
+томам в разделе «Конфиденциальность и безопасность» → «Файлы и папки».
+Если доступ по-прежнему запрещён, откройте «Полный доступ к диску».
+Это разрешение распространяется на все файлы Mac. Если доверяете приложению,
+нажмите «+», выберите /Applications/USB Installer.app, включите переключатель
+и перезапустите приложение.
+HELP
+open 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles' ||
+  echo "Open System Settings → Privacy & Security → Full Disk Access manually."

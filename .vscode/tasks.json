@@ -2,6 +2,13 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Sync latest release",
+      "type": "process",
+      "command": "/usr/bin/python3",
+      "args": ["scripts/sync-release.py"],
+      "problemMatcher": []
+    },
+    {
       "label": "Build USB Installer.app",
       "type": "process",
       "command": "bash",

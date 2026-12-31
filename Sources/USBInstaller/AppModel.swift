@@ -201,8 +201,7 @@ final class AppModel: ObservableObject {
         let result = try await Privileged.run(tool: Self.cliURL, arguments: ["write", planURL.path], log: logURL) { event in
             Task { @MainActor in self.apply(event) }
         }
-        if case .finished = await MainActor.run(body: { self.phase }) { return }
-        throw InstallerError(result.isEmpty ? "Writing stopped before it finished." : result)
+        await set(.finished(result))
     }
 
     @MainActor private func apply(_ e: WriteEvent) {
@@ -239,6 +238,18 @@ enum Privileged {
 
         var offset: UInt64 = 0
         var partial = ""
+        var terminal: WriteEvent?
+        var diagnostic = ""
+        func consume(_ line: String) {
+            guard let e = WriteEvent.parse(line) else {
+                if !line.isEmpty { diagnostic = line }
+                return
+            }
+            switch e.kind {
+            case .failed, .done: terminal = e
+            default: event(e)
+            }
+        }
         func drain() {
             guard let h = try? FileHandle(forReadingFrom: log) else { return }
             defer { try? h.close() }
@@ -248,15 +259,21 @@ enum Privileged {
             partial += String(decoding: data, as: UTF8.self)
             var lines = partial.components(separatedBy: "\n")
             partial = lines.removeLast()
-            for line in lines { if let e = WriteEvent.parse(line) { event(e) } }
+            for line in lines { consume(line) }
         }
         while p.isRunning {
             drain()
             try await Task.sleep(for: .milliseconds(250))
         }
         drain()
+        consume(partial)
+        if let terminal {
+            if terminal.kind == .failed { throw InstallerError(terminal.text) }
+            if p.terminationStatus == 0 { return terminal.text }
+        }
         let message = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         if p.terminationStatus != 0, message.contains("-128") { throw InstallerError("Cancelled. Nothing was written.") }
-        return partial.isEmpty ? message.trimmingCharacters(in: .whitespacesAndNewlines) : partial
+        let reason = diagnostic.isEmpty ? message.trimmingCharacters(in: .whitespacesAndNewlines) : diagnostic
+        throw InstallerError(reason.isEmpty ? "Writing stopped before it finished." : reason)
     }
 }

@@ -125,6 +125,9 @@ public final class Writer {
     func writeLayout(_ writes: [DiskWrite]) throws {
         let path = "/dev/r\(disk)"
         let fd = open(path, O_RDWR)
+        if fd < 0 && (errno == EPERM || errno == EACCES) {
+            throw InstallerError("macOS denied access to \(path). In System Settings → Privacy & Security, check USB Installer’s access to removable volumes under Files & Folders and Full Disk Access. Quit and reopen USB Installer. No data was written.")
+        }
         try check(fd >= 0, "Cannot open \(path): \(String(cString: strerror(errno)))")
         defer { close(fd) }
         let ordered = Array(writes.dropFirst()) + writes.prefix(1)

@@ -42,7 +42,25 @@ bash "/Volumes/USB Installer <version>/Install USB Installer.command"
 
 By hand instead: drag **USB Installer** to Applications, then run `xattr -dr com.apple.quarantine "/Applications/USB Installer.app"`, or open it once and allow it in **System Settings → Privacy & Security → Open Anyway**.
 
-Later versions install themselves: the app checks GitHub Releases on launch and every 6 hours (toggle in Settings), downloads `USBInstaller.zip`, verifies `USBInstaller.zip.sha256` and the signature, replaces itself and relaunches.
+### USB write permissions
+
+The installer script opens **System Settings → Privacy & Security → Full Disk Access**. macOS requires your approval. Entering an administrator password for the write job does not grant this permission.
+
+1. First check **Files & Folders → USB Installer → Removable Volumes** under **Privacy & Security**. Allow access if listed.
+2. If macOS still denies disk access, consider **Full Disk Access** only if you trust the app. It grants access to all files on your Mac, including private data. Click **+**, choose `/Applications/USB Installer.app`, and turn it on.
+3. Quit and reopen USB Installer. Back up the USB drive before retrying. **Writing erases the entire drive.**
+
+For manual installs or older disk images, open the settings pane from Terminal with the following command. If the shortcut fails, navigate there manually.
+
+```sh
+open 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'
+```
+
+The message `The command exited with a non-zero status. (1)` alone does not identify a permissions problem. Check the last write stage and the detailed error before granting more access. You can revoke access in the same settings pane.
+
+### Updates
+
+The app checks GitHub Releases on launch and every 6 hours (toggle in Settings). When you approve an update, it downloads `USBInstaller.zip`, verifies `USBInstaller.zip.sha256` and the signature, replaces itself and relaunches.
 
 ## How to use
 
@@ -75,6 +93,8 @@ VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh   # releases/1.0.0/ with D
 ```
 
 In VS Code, choose **Tasks → Run Task** and select **Build and Open USB Installer.app** to run locally. **Package release** runs tests, builds the app and verifies the DMG and updater ZIP in `releases/<version>/`. After success it removes older local packages created by these scripts. **Publish release** also publishes to GitHub from a clean, pushed `main` using an authenticated GitHub CLI. Use it only when Actions is not already releasing that commit.
+
+Run `bash scripts/auto-sync.sh enable` once on your Mac to mirror the latest GitHub release at login and every 15 minutes. The user LaunchAgent runs the scripts in this checkout. Keep it at the same path and disable sync before switching to untrusted code. Use `bash scripts/auto-sync.sh disable` to stop it or **Sync latest release** in VS Code to run once. Sync verifies GitHub SHA-256 digests, both checksum files and the packages before replacing local files in `releases/<version>/` and removing older generated packages. Errors go to `releases/sync-error.log`.
 
 Releases are published by `.github/workflows/release.yml` on every push to `main`. The version is bumped from the latest `v*` tag: patch by default, `[minor]` or `[major]` in the commit message for bigger steps, `[skip release]` to skip. The icon is drawn by `scripts/make-icon.swift`.
 
