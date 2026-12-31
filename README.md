@@ -92,11 +92,18 @@ swift test                       # unit tests
 VERSION=1.0.0 scripts/build.sh && scripts/make-dmg.sh   # releases/1.0.0/ with DMG, zip and .sha256 (not committed)
 ```
 
-In VS Code, choose **Tasks → Run Task** and select **Build and Open USB Installer.app** to run locally. **Package release** runs tests, builds the app and verifies the DMG and updater ZIP in `releases/<version>/`. After success it removes older local packages created by these scripts. **Publish release** also publishes to GitHub from a clean, pushed `main` using an authenticated GitHub CLI. Use it only when Actions is not already releasing that commit.
+In VS Code, choose **Tasks → Run Task** and select **Build and Open USB Installer.app** to run locally. **Package release** runs tests, builds the app and verifies the DMG and updater ZIP in `releases/<version>/`. After success it removes older local packages created by these scripts. Use **Upload packaged release** to upload those exact files from a clean, pushed `main` with an authenticated GitHub CLI. **Publish release** combines local packaging and upload.
+
+```sh
+bash scripts/release.sh 1.0.3           # Test, build and verify locally on macOS
+bash scripts/release.sh 1.0.3 --upload  # Verify again and upload without rebuilding
+```
+
+Build from a clean checkout. The package commit must match the existing remote tag or, for a new tag, the current pushed commit. GitHub receives the DMG, updater ZIP and both SHA-256 files. Release notes come from `docs/releases/v<version>.md` when present. Pushing commits or tags no longer builds or publishes a release.
 
 Run `bash scripts/auto-sync.sh enable` once on your Mac to mirror the latest GitHub release at login and every 15 minutes. The user LaunchAgent runs the scripts in this checkout. Keep it at the same path and disable sync before switching to untrusted code. Use `bash scripts/auto-sync.sh disable` to stop it or **Sync latest release** in VS Code to run once. Sync verifies GitHub SHA-256 digests, both checksum files and the packages before replacing local files in `releases/<version>/` and removing older generated packages. Errors go to `releases/sync-error.log`.
 
-Releases are published by `.github/workflows/release.yml` on every push to `main`. The version is bumped from the latest `v*` tag: patch by default, `[minor]` or `[major]` in the commit message for bigger steps, `[skip release]` to skip. The icon is drawn by `scripts/make-icon.swift`.
+The icon is drawn by `scripts/make-icon.swift`.
 
 ## Legacy Python version
 

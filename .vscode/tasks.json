@@ -32,6 +32,13 @@
       "problemMatcher": []
     },
     {
+      "label": "Upload packaged release",
+      "type": "process",
+      "command": "bash",
+      "args": ["scripts/release.sh", "${input:releaseVersion}", "--upload"],
+      "problemMatcher": []
+    },
+    {
       "label": "Publish release",
       "type": "process",
       "command": "bash",
